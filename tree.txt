@@ -25022,6 +25022,8 @@ apps/mobile/modules/t3-widget-expiry/android/build.gradle
 apps/mobile/modules/t3-widget-expiry/android/src/main/AndroidManifest.xml
 apps/mobile/modules/t3-widget-expiry/android/src/main/java/expo/modules/t3widgetexpiry/T3WidgetExpiryModule.kt
 apps/mobile/modules/t3-widget-expiry/android/src/main/java/expo/modules/t3widgetexpiry/WidgetExpiryReceiver.kt
+apps/mobile/modules/t3-widget-expiry/android/src/main/res/drawable-xxhdpi/t3_widget_hatch_tile.png
+apps/mobile/modules/t3-widget-expiry/android/src/main/res/drawable/t3_widget_hatch.xml
 apps/mobile/modules/t3-widget-expiry/android/src/test/java/expo/modules/t3widgetexpiry/WidgetExpiryReceiverTest.kt
 apps/mobile/modules/t3-widget-expiry/expo-module.config.json
 apps/mobile/package.json
@@ -25452,6 +25454,7 @@ apps/mobile/src/features/issues/issueListFilters.ts
 apps/mobile/src/features/issues/issueParams.ts
 apps/mobile/src/features/issues/issuePicks.ts
 apps/mobile/src/features/issues/issuePresentation.tsx
+apps/mobile/src/features/issues/issueSavedViews.ts
 apps/mobile/src/features/keyboard/CommandPalette.tsx
 apps/mobile/src/features/keyboard/HardwareKeyboardCommandProvider.tsx
 apps/mobile/src/features/keyboard/commandPaletteItems.test.ts
@@ -25493,6 +25496,7 @@ apps/mobile/src/features/layout/workspace/AndroidWorkspaceSidebar.android.tsx
 apps/mobile/src/features/layout/workspace/AndroidWorkspaceTabsProvider.tsx
 apps/mobile/src/features/layout/workspace/ListFilterMenu.tsx
 apps/mobile/src/features/layout/workspace/ListSearchToolbar.android.tsx
+apps/mobile/src/features/layout/workspace/SavedViewsMenu.tsx
 apps/mobile/src/features/layout/workspace/SharedSlotTitle.tsx
 apps/mobile/src/features/layout/workspace/WorkspaceBrandTitle.tsx
 apps/mobile/src/features/layout/workspace/WorkspaceExtraTab.tsx
@@ -25639,6 +25643,8 @@ apps/mobile/src/features/pull-requests/pullRequestMediaSource.ts
 apps/mobile/src/features/pull-requests/pullRequestNavigation.test.ts
 apps/mobile/src/features/pull-requests/pullRequestReviewDrafts.test.ts
 apps/mobile/src/features/pull-requests/pullRequestReviewDrafts.ts
+apps/mobile/src/features/pull-requests/pullRequestSavedViews.test.ts
+apps/mobile/src/features/pull-requests/pullRequestSavedViews.ts
 apps/mobile/src/features/pull-requests/pullRequestSelection.ts
 apps/mobile/src/features/pull-requests/pullRequestStack.test.ts
 apps/mobile/src/features/pull-requests/pullRequestStack.ts
@@ -26065,6 +26071,7 @@ apps/mobile/src/features/usage/UsageLimitBanner.tsx
 apps/mobile/src/features/usage/UsageLimitsPooled.tsx
 apps/mobile/src/features/usage/UsageLimitsSection.tsx
 apps/mobile/src/features/usage/UsageRouteScreen.tsx
+apps/mobile/src/features/usage/providerColors.ts
 apps/mobile/src/features/usage/usage-banner-clock.ts
 apps/mobile/src/features/usage/usage-banner-expansion.ts
 apps/mobile/src/features/usage/usage-banner-layout.ts
@@ -27751,6 +27758,7 @@ apps/server/src/persistence/Migrations/095_TurnItemInlineWorkOutput.ts
 apps/server/src/persistence/Migrations/096_RepairStaleTitleRegeneration.test.ts
 apps/server/src/persistence/Migrations/096_RepairStaleTitleRegeneration.ts
 apps/server/src/persistence/Migrations/097_IssueTrackerBindings.ts
+apps/server/src/persistence/Migrations/098_ActiveShellIndexIndexes.ts
 apps/server/src/persistence/Migrations/OrchestrationV2/ApplicationEventSequenceIndexes.ts
 apps/server/src/persistence/Migrations/OrchestrationV2/ApplicationEventSource.ts
 apps/server/src/persistence/Migrations/OrchestrationV2/EffectCancellation.ts
@@ -27824,6 +27832,7 @@ apps/server/src/process/externalLauncher.ts
 apps/server/src/process/providerProcesses.test.ts
 apps/server/src/process/providerProcesses.ts
 apps/server/src/process/windowsTcpListeners.ts
+apps/server/src/process/windowsVerbatimSpawn.test.ts
 apps/server/src/process/windowsVerbatimSpawn.ts
 apps/server/src/processRunner.test.ts
 apps/server/src/processRunner.ts
@@ -28504,6 +28513,8 @@ apps/web/src/components/RightPanelSheet.tsx
 apps/web/src/components/RightPanelTabs.browser.test.tsx
 apps/web/src/components/RightPanelTabs.test.tsx
 apps/web/src/components/RightPanelTabs.tsx
+apps/web/src/components/SavedViewsMenu.browser.test.tsx
+apps/web/src/components/SavedViewsMenu.tsx
 apps/web/src/components/ServerUpdateAction.browser.test.tsx
 apps/web/src/components/ServerUpdateAction.tsx
 apps/web/src/components/Sidebar.browser.test.tsx
@@ -29210,6 +29221,8 @@ apps/web/src/components/issue/IssueRow.tsx
 apps/web/src/components/issue/IssuesPage.tsx
 apps/web/src/components/issue/issueListPreferences.ts
 apps/web/src/components/issue/issuePresentation.tsx
+apps/web/src/components/issue/issueSavedViews.test.ts
+apps/web/src/components/issue/issueSavedViews.ts
 apps/web/src/components/issue/issuesSearch.logic.test.ts
 apps/web/src/components/issue/issuesSearch.logic.ts
 apps/web/src/components/mcp/UseInAnotherAppDialog.tsx
@@ -29298,6 +29311,7 @@ apps/web/src/components/promptLinks/NewThreadLinkView.tsx
 apps/web/src/components/promptLinks/ThreadLinkPrompt.tsx
 apps/web/src/components/promptLinks/copyPromptLink.ts
 apps/web/src/components/promptLinks/linkedPrompt.ts
+apps/web/src/components/pullRequest/ChangeBreakdownGrid.tsx
 apps/web/src/components/pullRequest/LinkPullRequestDialog.browser.test.tsx
 apps/web/src/components/pullRequest/LinkPullRequestDialog.tsx
 apps/web/src/components/pullRequest/PullRequestActionsMenu.browser.test.tsx
@@ -29407,6 +29421,8 @@ apps/web/src/components/pullRequest/pullRequestProjectAssignment.logic.ts
 apps/web/src/components/pullRequest/pullRequestProjectFilter.logic.test.ts
 apps/web/src/components/pullRequest/pullRequestReviewStore.test.ts
 apps/web/src/components/pullRequest/pullRequestReviewStore.ts
+apps/web/src/components/pullRequest/pullRequestSavedViews.test.ts
+apps/web/src/components/pullRequest/pullRequestSavedViews.ts
 apps/web/src/components/pullRequest/pullRequestStackSnapshot.test.ts
 apps/web/src/components/pullRequest/pullRequestStackSnapshot.ts
 apps/web/src/components/pullRequest/pullRequestSummaryScroll.logic.ts
@@ -31278,6 +31294,7 @@ packages/client-runtime/src/rpc/index.ts
 packages/client-runtime/src/rpc/protocol.ts
 packages/client-runtime/src/rpc/session.test.ts
 packages/client-runtime/src/rpc/session.ts
+packages/client-runtime/src/savedViews.ts
 packages/client-runtime/src/scheduledTaskTimeZone.test.ts
 packages/client-runtime/src/scheduledTaskTimeZone.ts
 packages/client-runtime/src/scheduledTaskWebhook.ts
@@ -32579,6 +32596,7 @@ scripts/fixtures/issue-21397.json
 scripts/fork-local-release.sh
 scripts/generate-release-notes.test.ts
 scripts/generate-release-notes.ts
+scripts/i18n-check.ts
 scripts/install.ps1
 scripts/install.sh
 scripts/install.test.ts

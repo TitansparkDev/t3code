@@ -3095,7 +3095,11 @@ function makeFakeClaudeCli(answers: FakeClaudeCliAnswers = {}) {
   const stdins: Array<NodeStream.PassThrough> = [];
   // Answers a silent request after the fact, as a CLI does when it finally replies.
   const lateResponses: Array<() => void> = [];
-  const requestWaiters: Array<{ readonly subtype: string; readonly resolve: () => void }> = [];
+  const requestWaiters: Array<{
+    readonly subtype: string;
+    readonly count: number;
+    readonly resolve: () => void;
+  }> = [];
   const hasSubtype = (request: object, subtype: string) =>
     (request as { readonly subtype?: unknown }).subtype === subtype;
   const spawn = (options: SpawnOptions): SpawnedProcess => {
@@ -3133,7 +3137,11 @@ function makeFakeClaudeCli(answers: FakeClaudeCliAnswers = {}) {
         if (frame.type !== "control_request") continue;
         controlRequests.push(frame.request);
         for (const waiter of requestWaiters.splice(0)) {
-          if (hasSubtype(frame.request, waiter.subtype)) waiter.resolve();
+          if (
+            controlRequests.filter((request) => hasSubtype(request, waiter.subtype)).length >=
+            waiter.count
+          )
+            waiter.resolve();
           else requestWaiters.push(waiter);
         }
         const requestId: string = frame.request_id;
@@ -3169,11 +3177,12 @@ function makeFakeClaudeCli(answers: FakeClaudeCliAnswers = {}) {
     for (const respond of lateResponses.splice(0)) respond();
   };
   // Resolves once the SDK has written a control request of this subtype to the CLI.
-  const requested = (subtype: string) =>
+  const requested = (subtype: string, count = 1) =>
     new Promise<void>((resolve) => {
-      const seen = controlRequests.some((request) => hasSubtype(request, subtype));
+      const seen =
+        controlRequests.filter((request) => hasSubtype(request, subtype)).length >= count;
       if (seen) resolve();
-      else requestWaiters.push({ subtype, resolve });
+      else requestWaiters.push({ subtype, count, resolve });
     });
   return { spawn, spawns, controlRequests, closed, answerLate, requested };
 }
@@ -3275,6 +3284,8 @@ describe("ClaudeAdapterV2 MCP credential channel", () => {
       const opening = yield* openWith(cli).pipe(Effect.result, Effect.forkChild);
       yield* Effect.promise(() => cli.requested("mcp_set_servers"));
       yield* TestClock.adjust("90 seconds");
+      yield* Effect.promise(() => cli.requested("mcp_set_servers", 2));
+      yield* TestClock.adjust("90 seconds");
       const opened = yield* Fiber.join(opening);
 
       assert.equal(opened._tag, "Failure");
@@ -3287,6 +3298,8 @@ describe("ClaudeAdapterV2 MCP credential channel", () => {
       const cli = makeFakeClaudeCli({ setServers: "silent" });
       const opening = yield* openWith(cli).pipe(Effect.result, Effect.forkChild);
       yield* Effect.promise(() => cli.requested("mcp_set_servers"));
+      yield* TestClock.adjust("90 seconds");
+      yield* Effect.promise(() => cli.requested("mcp_set_servers", 2));
       yield* TestClock.adjust("90 seconds");
       const opened = yield* Fiber.join(opening);
       cli.answerLate();
@@ -3304,6 +3317,8 @@ describe("ClaudeAdapterV2 MCP credential channel", () => {
       const cli = makeFakeClaudeCli({ initialize: "silent" });
       const opening = yield* openWith(cli).pipe(Effect.result, Effect.forkChild);
       yield* Effect.promise(() => cli.requested("initialize"));
+      yield* TestClock.adjust("5 minutes");
+      yield* Effect.promise(() => cli.requested("initialize", 2));
       yield* TestClock.adjust("5 minutes");
       const opened = yield* Fiber.join(opening);
 
@@ -9169,6 +9184,20 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         targetThreadId: ThreadId.make("thread-claude-fork-after-compact-rollback"),
       });
       assert.equal(forkCalls[0]?.options.upToMessageId, earlierCursor);
+      // A running later turn writes past the head, so the head cannot bound a fork.
+      const busyForkError = yield* harness.runtime
+        .forkThread({
+          sourceProviderThread: pastSilentTurn.providerThread,
+          sourceProviderTurns: [
+            ...turnsAcrossSilent.slice(0, 2),
+            { ...turnsAcrossSilent[2]!, status: "running", completedAt: null },
+          ],
+          providerTurnId: providerTurn.id,
+          targetThreadId: ThreadId.make("thread-claude-fork-while-source-runs"),
+        })
+        .pipe(Effect.flip);
+      assert.instanceOf(busyForkError, ProviderAdapter.ProviderAdapterForkThreadError);
+      assert.equal(forkCalls.length, 1);
       const interruptedBeforeCompact = yield* rollbackTo(
         [
           {
