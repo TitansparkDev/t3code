@@ -159,7 +159,7 @@ Read the matching doc before changing code in that area; code review enforces th
 
 ## Recent request log
 
-- 2026-12-12 — v0.1.21: merged upstream/main up to `9a9c41143fc`. Upstream's Grok Build SDK replaces its
+- 2026-12-12 — v0.1.21: merged upstream/main up to `e3223721890`. Upstream's Grok Build SDK replaces its
   Grok ACP package, subagents show inline on mobile, and Antigravity limits come from `agy usage`. Kept
   from the fork: cleanup-on-by-default worktree settings, no Undo after settling a thread, and Stop
   cancelling a steer still in flight. Upstream now needs Node 26.14.0; tests on 24 fail in SQL statistics.
