@@ -18,7 +18,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Sqlite from "./persistence/Sqlite.ts";
 import { checkpointRefForScopeOrdinal } from "./orchestration-v2/CheckpointService.ts";
 import {
-  DEFAULT_SERVER_SETTINGS,
+  DEFAULT_SERVER_SETTINGS as FORK_SERVER_SETTINGS,
   type WorktreeKeepWhen,
   type StorageCleanupSettings,
   type TerminalSummary,
@@ -60,6 +60,20 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { storageCleanupPullRequestMerged, storageCleanupThreadIdle } from "./storageCleanup.ts";
+
+// These cases assume upstream's defaults, where cleanup is off; the fork turns it on.
+const DEFAULT_SERVER_SETTINGS = {
+  ...FORK_SERVER_SETTINGS,
+  storageCleanup: {
+    ...FORK_SERVER_SETTINGS.storageCleanup,
+    worktreeAfterDays: null,
+    worktreeSettledAfterDays: null,
+    worktreeOnMerge: false,
+    worktreeOnDelete: false,
+    browserArtifactsAfterDays: null,
+    logsAfterDays: null,
+  },
+};
 
 const NOW_MS = Date.parse("2026-06-10T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1_000;
