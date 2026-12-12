@@ -1845,58 +1845,6 @@ it.effect("ProviderSessionManagerV2 defers idle release while background work is
   }),
 );
 
-it.effect("ProviderSessionManagerV2 releases pinned idle sessions once the pin cap expires", () =>
-  Effect.gen(function* () {
-    const state = yield* Ref.make(emptyState);
-    const effect = Effect.gen(function* () {
-      const eventSink = yield* EventSink.EventSinkV2;
-      const idAllocator = yield* IdAllocator.IdAllocatorV2;
-      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-      const now = yield* DateTime.now;
-      const threadId = yield* idAllocator.allocate.thread({
-        fixtureName: "provider-session-manager-pin-cap",
-        projectId: yield* idAllocator.allocate.project({
-          fixtureName: "provider-session-manager-pin-cap",
-        }),
-      });
-      const providerSessionId = yield* idAllocator.allocate.providerSession({
-        providerInstanceId: modelSelection.instanceId,
-        threadId,
-      });
-
-      yield* eventSink.write({
-        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
-      });
-      yield* manager.open({
-        threadId,
-        providerSessionId,
-        modelSelection,
-        runtimePolicy,
-      });
-
-      yield* TestClock.adjust("3 seconds");
-      yield* Effect.yieldNow;
-      assert.isTrue(Option.isSome(yield* manager.get(providerSessionId)));
-
-      yield* TestClock.adjust("1 second");
-      yield* Effect.yieldNow;
-      assert.isTrue(Option.isNone(yield* manager.get(providerSessionId)));
-      assert.equal((yield* Ref.get(state)).closeCount, 1);
-    });
-
-    yield* effect.pipe(
-      Effect.provide(
-        layerTest({
-          state,
-          idleTimeoutMs: 1000,
-          maxIdlePinMs: 3000,
-          hasPendingBackgroundWork: Effect.succeed(true),
-        }),
-      ),
-    );
-  }),
-);
-
 it.effect("ProviderSessionManagerV2 caps pinned work despite repeated provider activity", () =>
   Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -1951,6 +1899,8 @@ it.effect("ProviderSessionManagerV2 caps pinned work despite repeated provider a
           idleTimeoutMs: 1000,
           maxIdlePinMs: 3000,
           hasPendingBackgroundWork: Effect.succeed(true),
+          // Only work that survives the process is capped; process-bound work stays pinned.
+          backgroundTasksEndWithProcess: false,
         }),
       ),
     );

@@ -159,6 +159,11 @@ Read the matching doc before changing code in that area; code review enforces th
 
 ## Recent request log
 
+- 2026-12-12 — v0.1.21: merged upstream/main up to `9a9c41143fc`. Upstream's Grok Build SDK replaces its
+  Grok ACP package, subagents show inline on mobile, and Antigravity limits come from `agy usage`. Kept
+  from the fork: cleanup-on-by-default worktree settings, no Undo after settling a thread, and Stop
+  cancelling a steer still in flight. Upstream now needs Node 26.14.0; tests on 24 fail in SQL statistics.
+  Live runs keep their startup history in memory, as upstream does, so the fork's old memory test is gone.
 - 2026-11-12 — v0.1.18: Antigravity runtime 1.4.x streams no thought summaries, so AGY turns showed
   only tool calls until the final answer; sessions now get a progress-update instruction in the
   runtime 1.4.5 system prompt append, which makes the agent write short updates between tool calls.

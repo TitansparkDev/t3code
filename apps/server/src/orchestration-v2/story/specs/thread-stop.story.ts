@@ -106,8 +106,7 @@ describe("Spec: Thread Stop & Held Queues", () => {
         Story.when(Thread.stop(t1)),
         Story.turnInterrupts(t1),
 
-        // Once the slow steer RPC eventually returns, the thread stays cleanly interrupted.
-        Story.succeed(Provider.steerTurn),
+        // Stop also cancels the in-flight steer, so there is no late reply to deliver.
         Story.runs(t1, ["interrupted"]),
       );
     },
