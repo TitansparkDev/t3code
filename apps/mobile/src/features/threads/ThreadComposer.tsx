@@ -506,6 +506,21 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const editorPlaceholder = offeredPromptSuggestion ?? props.placeholder;
   const editorPlaceholderHint = offeredPromptSuggestion === null ? undefined : gt`Space to use`;
   const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
+  const showsCommandMenu =
+    !isSubmissionLocked &&
+    composerMenu.trigger !== null &&
+    composerMenu.trigger !== undefined &&
+    (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request");
+  const dictationError =
+    voiceInput.state.phase === "error" &&
+    (!showsCommandMenu || voiceInput.state.errorCode !== "no-speech") ? (
+      <ComposerDictationError
+        floating={!showsCommandMenu}
+        error={voiceInput.state.error}
+        code={voiceInput.state.errorCode}
+        onDismiss={voiceInput.cancel}
+      />
+    ) : null;
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const [contextSheetOpen, setContextSheetOpen] = useState(false);
   const compactSupported =
@@ -859,9 +874,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
-        {!isSubmissionLocked &&
-        composerMenu.trigger &&
-        (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
+        {showsCommandMenu && composerMenu.trigger ? (
           <ComposerPopoverAnchor>
             <ComposerCommandPopover
               items={composerMenu.items}
@@ -898,6 +911,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             {selectedProviderStatus.compatibilityAdvisory.message}
           </Text>
         ) : null}
+        {/* The menu owns the popover. Let silence wait, but keep other errors dismissible. */}
+        {dictationError && !showsCommandMenu ? (
+          <ComposerPopoverAnchor passthrough={voiceInput.state.errorCode === "no-speech"}>
+            {dictationError}
+          </ComposerPopoverAnchor>
+        ) : null}
         {modelUnavailable ? (
           <Button
             label={gt`Model unavailable. Open model settings.`}
@@ -915,10 +934,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             paddingVertical: surfacePaddingVertical,
           }}
         >
-          <ComposerDictationError
-            error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
-            onDismiss={voiceInput.cancel}
-          />
+          {showsCommandMenu ? dictationError : null}
           {isExpanded ? editingAttachments : null}
           {attachmentBlockReason !== null ? (
             <View className="flex-row items-center gap-1.5 px-4 py-1.5">
