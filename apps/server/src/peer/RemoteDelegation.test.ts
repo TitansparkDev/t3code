@@ -1763,7 +1763,8 @@ it.effect.each(["tail-error", "middle-error", "reply-fallback", "cancel-refill"]
           } else {
             expect(yield* taskResult(a, delegated.taskId)).toMatchObject({
               status: "failed",
-              result,
+              // The fork adds context around a provider error.
+              result: expect.stringContaining(result),
             });
           }
           const pages = reads.filter((read) => read.itemId === undefined && read.limit === 100);
