@@ -303,8 +303,14 @@ function steps(
     case "device":
       if (failure?.reason === "session-pending") {
         return [
-          resolve(msg("On this device, open Settings > T3 Account and check that sign-in has completed.")),
-          resolve(msg("Return to Environments and retry. If it remains pending, restart this app and sign in again.")),
+          resolve(
+            msg("On this device, open Settings > T3 Account and check that sign-in has completed."),
+          ),
+          resolve(
+            msg(
+              "Return to Environments and retry. If it remains pending, restart this app and sign in again.",
+            ),
+          ),
         ];
       }
       if (failure?.reason === "authentication") {

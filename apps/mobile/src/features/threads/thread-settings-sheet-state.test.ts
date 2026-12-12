@@ -77,9 +77,7 @@ afterEach(() => {
 describe("thread settings sheet state", () => {
   it("finds a model whose name and query encode the same accent differently", () => {
     const model = { ...modelOption("cafe-pro"), label: "Café Pro" };
-    expect(modelMatchesCatalogQuery({ model, providerLabel: "Pi", query: "Café Pro" })).toBe(
-      true,
-    );
+    expect(modelMatchesCatalogQuery({ model, providerLabel: "Pi", query: "Café Pro" })).toBe(true);
   });
 
   it("previews remembered options before Save when switching models", () => {

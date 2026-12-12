@@ -522,8 +522,8 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         // The consumer may still be waiting out its delay; an expanded thread queues
         // only cache repairs, which must survive leaving the thread.
         return yield* current.status !== "deleted" &&
-          queuedSnapshot !== undefined &&
-          queuedSnapshot !== savedSnapshot
+        queuedSnapshot !== undefined &&
+        queuedSnapshot !== savedSnapshot
           ? persist(queuedSnapshot).pipe(Effect.ensuring(releaseOwner))
           : releaseOwner;
       }
@@ -535,7 +535,9 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
           committed.acceptsBoundedSnapshots === true,
         ),
       ).pipe(Effect.ensuring(releaseOwner));
-      return yield* persistBoundedCache ? finalSave.pipe(Effect.forkDetach, Effect.asVoid) : finalSave;
+      return yield* persistBoundedCache
+        ? finalSave.pipe(Effect.forkDetach, Effect.asVoid)
+        : finalSave;
     }),
   );
 

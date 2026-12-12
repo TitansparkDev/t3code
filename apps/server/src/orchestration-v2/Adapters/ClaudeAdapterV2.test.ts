@@ -13473,10 +13473,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           assert.isFalse(yield* harness.hasPendingBackgroundWork);
         }).pipe(
           Effect.provide(
-            Layer.mergeAll(
-              IdAllocator.layer,
-              McpProviderSessions.layer,
-            ).pipe(
+            Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer).pipe(
               Layer.provideMerge(
                 Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NodeCrypto.layerSecureRandom),
               ),
@@ -13548,10 +13545,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         yield* Queue.shutdown(replacementMessages!);
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(
-            IdAllocator.layer,
-            McpProviderSessions.layer,
-          ).pipe(
+          Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer).pipe(
             Layer.provideMerge(
               Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NodeCrypto.layerSecureRandom),
             ),
@@ -13620,10 +13614,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.equal(unrelated.terminalEvents()[0]?.status, "completed");
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(
-            IdAllocator.layer,
-            McpProviderSessions.layer,
-          ).pipe(
+          Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer).pipe(
             Layer.provideMerge(
               Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NodeCrypto.layerSecureRandom),
             ),
@@ -19508,10 +19499,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           );
         }).pipe(
           Effect.provide(
-            Layer.mergeAll(
-              IdAllocator.layer,
-              McpProviderSessions.layer,
-            ).pipe(
+            Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer).pipe(
               Layer.provideMerge(
                 Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NodeCrypto.layerSecureRandom),
               ),
