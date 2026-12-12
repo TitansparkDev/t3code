@@ -13,6 +13,7 @@ const selection = {
 function modelOption(options: ReadonlyArray<{ id: string; label: string }>): ModelOption {
   return {
     key: "codex:gpt-next",
+    slug: "gpt-next",
     label: "GPT Next",
     subtitle: "",
     providerKey: "codex",

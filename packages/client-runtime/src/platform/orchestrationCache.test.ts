@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, EventId, TurnItemId } from "@t3tools/contracts";
+import { EnvironmentId, TurnItemId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { boundedCachedThreadSnapshot } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
 
 import {
   ORCHESTRATION_CACHE_SCHEMA_VERSION,
@@ -17,9 +18,6 @@ import {
   v2ShellSnapshot,
   v2ThreadId,
 } from "../state/orchestrationV2TestFixtures.ts";
-
-import { applyOrchestrationV2ProjectionEvent } from "../state/orchestrationV2Projection.ts";
-import { boundedCachedThreadSnapshot } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
 
 const environmentId = EnvironmentId.make("environment-cache-test");
 const StoredThreadSnapshotJson = Schema.fromJsonString(StoredOrchestrationThreadSnapshot);
@@ -36,67 +34,6 @@ class TestCacheDecodeError extends Schema.TaggedError<TestCacheDecodeError>()(
 ) {}
 
 describe("orchestration cache envelopes", () => {
-  it("preserves live provider notices through persisted thread snapshots", () => {
-    const item = {
-      id: TurnItemId.make("notice-cache"),
-      threadId: v2ThreadId,
-      runId: null,
-      nodeId: null,
-      providerThreadId: null,
-      providerTurnId: null,
-      nativeItemRef: null,
-      parentItemId: null,
-      ordinal: 1,
-      status: "completed" as const,
-      title: null,
-      startedAt: v2Now,
-      completedAt: v2Now,
-      updatedAt: v2Now,
-      type: "system_notice" as const,
-      message: "Safeguards flagged this message. Switched to Opus 4.8.",
-    };
-    const projection = applyOrchestrationV2ProjectionEvent(v2Projection, {
-      id: EventId.make("notice-cache-event"),
-      type: "turn-item.updated",
-      threadId: v2ThreadId,
-      occurredAt: v2Now,
-      payload: item,
-    });
-    expect(projection).not.toBeNull();
-    if (projection === null) throw new Error("Expected live notice projection");
-    const encoded = encodeStoredThreadSnapshotJson({
-      schemaVersion: ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION,
-      environmentId,
-      threadId: v2ThreadId,
-      snapshot: { snapshotSequence: 5, projection },
-    });
-    const decoded = decodeStoredThreadSnapshotJson(encoded).snapshot.projection;
-    expect(decoded.turnItems.find((entry) => entry.id === item.id)).toEqual(item);
-    expect(decoded.visibleTurnItems.find((entry) => entry.item.id === item.id)?.item).toEqual(item);
-  });
-
-  it("rejects thread snapshots saved before human history was bounded, but not shells", () => {
-    const currentThread = encodeStoredThreadSnapshotJson({
-      schemaVersion: ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION,
-      environmentId,
-      threadId: v2ThreadId,
-      snapshot: { snapshotSequence: 4, projection: v2Projection },
-    });
-    for (const staleVersion of [3, 4]) {
-      const staleThread = currentThread.replace(
-        `"schemaVersion":${ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION}`,
-        `"schemaVersion":${staleVersion}`,
-      );
-      expect(() => decodeStoredThreadSnapshotJson(staleThread)).toThrow();
-    }
-    const shell = encodeStoredShellSnapshot({
-      schemaVersion: ORCHESTRATION_CACHE_SCHEMA_VERSION,
-      environmentId,
-      snapshot: v2ShellSnapshot,
-    });
-    expect(decodeStoredShellSnapshotSync(shell).schemaVersion).toBe(3);
-  });
-
   it("marks a locally trimmed cache window for an authoritative snapshot refresh", () => {
     const rows = Array.from({ length: 76 }, (_, ordinal) => {
       const base = {

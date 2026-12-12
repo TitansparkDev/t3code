@@ -25,7 +25,7 @@ import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
 import { useGoals } from "../../state/goals";
-import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
+import { resolveRuntimeModeOption, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { ProviderOptionsPicker } from "./ProviderOptionsPicker";
 import { GoalPlanPanel } from "./GoalPlanPanel";
 import {
@@ -625,11 +625,14 @@ export function GoalSetupPage({
                     onChange={(event) => patch({ runtimeMode: event.target.value as RuntimeMode })}
                     value={current.runtimeMode}
                   >
-                    {runtimeModeOptions.map((mode) => (
-                      <option key={mode} value={mode}>
-                        {runtimeModeConfig[mode].label} — {runtimeModeConfig[mode].description}
-                      </option>
-                    ))}
+                    {runtimeModeOptions.map((mode) => {
+                      const option = resolveRuntimeModeOption(mode);
+                      return (
+                        <option key={mode} value={mode}>
+                          {option.label} — {option.description}
+                        </option>
+                      );
+                    })}
                   </select>
                 </label>
                 {current.runtimeMode !== "full-access" ? (

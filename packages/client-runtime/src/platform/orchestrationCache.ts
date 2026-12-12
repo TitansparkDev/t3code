@@ -11,8 +11,8 @@ import * as Schema from "effect/Schema";
 
 export const ORCHESTRATION_CACHE_SCHEMA_VERSION = 3 as const;
 // Older caches may hold human turns that bypassed server history budgets (upstream's 5) or predate
-// `requiresSnapshot` (this fork's 5). 6 is the compact format (threadCacheEncoding.ts), so the full
-// format skips to 7 and drops both kinds of 5.
+// `requiresSnapshot` (this fork's 5). 6 is the compact format (threadCacheEncoding.ts), and 7 can
+// hold deferred-turn folds.
 export const ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION = 7 as const;
 
 export const CachedThreadSnapshot = OrchestrationV2ThreadDetailSnapshot.mapFields((fields) => ({
@@ -44,7 +44,8 @@ export const StoredOrchestrationShellSnapshot = Schema.Struct({
 });
 
 export const StoredOrchestrationThreadSnapshot = Schema.Struct({
-  schemaVersion: Schema.Literal(ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION),
+  // 5 predates deferred-turn folds, so it still reads.
+  schemaVersion: Schema.Literals([5, ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION]),
   environmentId: EnvironmentId,
   threadId: ThreadId,
   snapshot: CachedThreadSnapshot,

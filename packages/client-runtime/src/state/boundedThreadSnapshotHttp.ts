@@ -42,6 +42,7 @@ export const fetchEnvironmentBoundedThreadSnapshot = Effect.fn(
   readonly remoteAuthorization?: Option.Option<
     RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization["Service"]
   >;
+  readonly deferTurns?: boolean;
   readonly timeoutMs?: number;
 }) {
   const endpoint = {
@@ -50,7 +51,10 @@ export const fetchEnvironmentBoundedThreadSnapshot = Effect.fn(
       compactTurnItems: "1",
       dedupeBodies: "1",
       compactIds: "1",
+      compactItemBodies: "1",
+      pruneOffWindowMessages: "1",
       deferWork: "1",
+      ...(input.deferTurns === false ? {} : { deferTurns: "1" }),
     },
   };
   const key = threadOpenTraceKey(input.prepared.environmentId, input.threadId);
@@ -117,12 +121,14 @@ const inFlightThreadLoads = new Map<string, InFlightThreadLoad>();
 const loadCoalesced = (
   prepared: PreparedConnection,
   threadId: ThreadId,
+  options: ThreadSnapshotLoader.ThreadSnapshotLoadOptions | undefined,
   load: (
     prepared: PreparedConnection,
     threadId: ThreadId,
+    options?: ThreadSnapshotLoader.ThreadSnapshotLoadOptions,
   ) => Effect.Effect<ThreadSnapshotLoader.ThreadSnapshotLoadResult>,
 ): Effect.Effect<ThreadSnapshotLoader.ThreadSnapshotLoadResult> => {
-  const key = `${prepared.environmentId}\u0000${threadId}`;
+  const key = `${prepared.environmentId}\u0000${threadId}\u0000${options?.deferTurns === false ? "full" : "deferred"}`;
   return Effect.suspend(() => {
     const existing = inFlightThreadLoads.get(key);
     if (existing !== undefined && existing.prepared === prepared) {
@@ -133,7 +139,7 @@ const loadCoalesced = (
       yield* Effect.uninterruptible(
         Effect.gen(function* () {
           inFlightThreadLoads.set(key, { prepared, result });
-          yield* load(prepared, threadId).pipe(
+          yield* load(prepared, threadId, options).pipe(
             Effect.interruptible,
             Effect.onExit((exit) =>
               Effect.andThen(
@@ -174,6 +180,7 @@ export const layer: Layer.Layer<
     const loadUncoalesced = Effect.fn("ThreadSnapshotLoader.load")(function (
       prepared: PreparedConnection,
       threadId: ThreadId,
+      options?: ThreadSnapshotLoader.ThreadSnapshotLoadOptions,
     ) {
       const loadFullFallback = fetchEnvironmentThreadSnapshot({
         prepared,
@@ -214,6 +221,7 @@ export const layer: Layer.Layer<
         threadId,
         signer,
         remoteAuthorization,
+        ...(options?.deferTurns === undefined ? {} : { deferTurns: options.deferTurns }),
       }).pipe(
         Effect.map((bounded): ThreadSnapshotLoader.ThreadSnapshotLoadResult => ({
           _tag: "present",
@@ -267,7 +275,8 @@ export const layer: Layer.Layer<
     });
     return ThreadSnapshotLoader.ThreadSnapshotLoader.of({
       // @effect-diagnostics-next-line effectFnOpportunity:off - loadUncoalesced owns the span; this only shares it.
-      load: (prepared, threadId) => loadCoalesced(prepared, threadId, loadUncoalesced),
+      load: (prepared, threadId, options) =>
+        loadCoalesced(prepared, threadId, options, loadUncoalesced),
     });
   }),
 );

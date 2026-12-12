@@ -1,12 +1,15 @@
 import {
   SPEECH_STREAM_MAX_CHUNK_BYTES,
   type EnvironmentSpeechModel,
+  type EnvironmentSpeechModelDownload,
   type EnvironmentSpeechStatus,
   type SpeechAcceleration,
+  type SpeechAudioEncoding,
   type SpeechModelUnloadTimeout,
   type SpeechTranscriptionOptions,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { speechPcm16ToFloat32 } from "@t3tools/shared/speech";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -22,7 +25,11 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as ServerSettings from "../serverSettings.ts";
-import { makeSpeechTextCorrector, normalizeSpeechCustomWords } from "./customWords.ts";
+import {
+  makeSpeechTextCorrector,
+  normalizeSpeechCustomWords,
+  speechRecognitionWords,
+} from "./customWords.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import {
   DEFAULT_SPEECH_MODEL_ID,
@@ -37,25 +44,33 @@ import { SILERO_VAD } from "./silero.ts";
 import { isSpeechPlatformSupported } from "./platform.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 
-const SAMPLE_RATE = 16_000;
-const MAX_SPEECH_DURATION_SECONDS = 5 * 60;
-export const MAX_SPEECH_BYTES =
-  SAMPLE_RATE * Float32Array.BYTES_PER_ELEMENT * MAX_SPEECH_DURATION_SECONDS;
+const PREPARED_MODEL_IDLE_MS = 5 * 60_000;
 
 export class SpeechInvalidAudioError extends Schema.TaggedError<SpeechInvalidAudioError>()(
   "SpeechInvalidAudioError",
   { byteLength: Schema.Number, message: Schema.String },
 ) {}
 
-export function decodeSpeechPcm(pcmBytes: Uint8Array): Float32Array {
-  if (
-    pcmBytes.byteLength === 0 ||
-    pcmBytes.byteLength > MAX_SPEECH_BYTES ||
-    pcmBytes.byteLength % Float32Array.BYTES_PER_ELEMENT !== 0
-  ) {
+const isPcm16Length = Schema.is(
+  Schema.Number.check(Schema.isGreaterThan(0), Schema.isMultipleOf(Int16Array.BYTES_PER_ELEMENT)),
+);
+
+export function decodeSpeechPcm(
+  pcmBytes: Uint8Array,
+  encoding: SpeechAudioEncoding = "float32",
+): Float32Array {
+  if (encoding === "pcm16") {
+    if (!isPcm16Length(pcmBytes.byteLength))
+      throw new SpeechInvalidAudioError({
+        byteLength: pcmBytes.byteLength,
+        message: "audio must be 16 kHz mono PCM16",
+      });
+    return new Float32Array(speechPcm16ToFloat32(pcmBytes).buffer);
+  }
+  if (pcmBytes.byteLength === 0 || pcmBytes.byteLength % Float32Array.BYTES_PER_ELEMENT !== 0) {
     throw new SpeechInvalidAudioError({
       byteLength: pcmBytes.byteLength,
-      message: "audio must contain at most five minutes of 16 kHz mono Float32 PCM",
+      message: "audio must be 16 kHz mono Float32 PCM",
     });
   }
   // WebSocket frames can be pooled Node Buffers whose backing storage is larger
@@ -129,24 +144,34 @@ export type SpeechStream = {
   readonly finish: Effect.Effect<string, SpeechError>;
 };
 
+export type SpeechStreamWire = {
+  readonly audioEncoding: SpeechAudioEncoding;
+  readonly partialText: boolean;
+};
+const DEFAULT_STREAM_WIRE: SpeechStreamWire = { audioEncoding: "float32", partialText: true };
+
 export class SpeechService extends Context.Service<
   SpeechService,
   {
     readonly status: Effect.Effect<EnvironmentSpeechStatus, SpeechError>;
     readonly models: (includeBenchmarks: boolean) => Effect.Effect<SpeechModels, SpeechError>;
-    readonly downloadModel: (modelId: string) => Effect.Effect<SpeechModels, SpeechError>;
+    readonly downloadModel: (
+      modelId: string,
+    ) => Effect.Effect<Required<EnvironmentSpeechModelDownload>, SpeechError>;
     readonly selectModel: (modelId: string) => Effect.Effect<SpeechModels, SpeechError>;
     readonly cancelDownload: (modelId: string) => Effect.Effect<SpeechModels, SpeechError>;
     readonly removeModel: (modelId: string) => Effect.Effect<SpeechModels, SpeechError>;
     /** Uses catalog model files already on this machine, from a file or folder path. */
     readonly linkModels: (source: string) => Effect.Effect<SpeechModels, SpeechError>;
     readonly prepareModel: Effect.Effect<void, SpeechError>;
+    readonly unloadModel: () => Effect.Effect<void, SpeechError>;
     readonly transcribe: (
       pcmBytes: Uint8Array,
       options: SpeechTranscriptionOptions,
     ) => Effect.Effect<string, SpeechError>;
     readonly startStream: (
       options: SpeechTranscriptionOptions,
+      wire?: SpeechStreamWire,
     ) => Effect.Effect<SpeechStream, SpeechError, Scope.Scope>;
     readonly updateAcceleration: (
       acceleration: SpeechAcceleration,
@@ -199,9 +224,8 @@ const make = Effect.gen(function* () {
   let activeTranscriptions = 0;
   // One native request at a time; the slot is a promise so unload waits for it.
   let activeOperation: Promise<unknown> | undefined;
-  const operationBusy = () => Boolean(activeOperation || downloading);
   let closing = false;
-  // @effect-diagnostics-next-line abortControllerInEffect:off - Cached native workers must also stop on service shutdown.
+  // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- Cached native workers must also stop on service shutdown.
   const lifetime = new AbortController();
   let unloadTimeout: SpeechModelUnloadTimeout = "min_15";
 
@@ -259,7 +283,7 @@ const make = Effect.gen(function* () {
             Effect.gen(function* () {
               yield* Effect.sleep(Math.max(0, request.deadline - now()));
               if (closing) return;
-              if (operationBusy() || activeTranscriptions || loading) {
+              if (activeOperation || activeTranscriptions || loading) {
                 scheduleUnload(1000);
                 return;
               }
@@ -285,6 +309,8 @@ const make = Effect.gen(function* () {
     purpose: "installation" | "recording",
   ) {
     if (purpose === "recording" && now() < silenceRetryAt) return undefined;
+    // A model download already fetches Silero; avoid racing on the shared .part file.
+    if (purpose === "recording" && downloading) return yield* store.installedPath(SILERO_VAD);
     const path = yield* store.download(SILERO_VAD).pipe(
       Effect.timeout(purpose === "recording" ? "15 seconds" : "2 minutes"),
       Effect.orElseSucceed(() => undefined),
@@ -301,7 +327,7 @@ const make = Effect.gen(function* () {
   const downloadFiber = Effect.fn("SpeechService.downloadFiber")(function* (modelId: string) {
     const definition = getSpeechModel(modelId);
     if (!definition) return yield* new SpeechModelNotFoundError({ modelId });
-    if (closing || activeOperation || (downloading && downloading.modelId !== modelId))
+    if (closing || (downloading ? downloading.modelId !== modelId : activeOperation))
       return yield* new SpeechBusyError({ operation: "model download" });
     if (downloading) return yield* Deferred.await(downloading.fiber);
     const transfer = {
@@ -405,19 +431,22 @@ const make = Effect.gen(function* () {
 
   // The busy slot is released by a finalizer, so interrupting the fiber frees it at
   // once instead of waiting for native work that may never settle.
-  const exclusive = <A, E, R>(operation: string, effect: Effect.Effect<A, E, R>) =>
+  const exclusive = <A, E, R>(
+    operation: string,
+    effect: Effect.Effect<A, E, R>,
+    blockedByDownload = () => Boolean(downloading),
+  ) =>
     Effect.uninterruptibleMask((restore) =>
       Effect.suspend<A, E | SpeechBusyError, R>(() => {
-        if (closing || operationBusy()) return Effect.fail(new SpeechBusyError({ operation }));
+        if (closing || activeOperation || blockedByDownload())
+          return Effect.fail(new SpeechBusyError({ operation }));
         const gate = Promise.withResolvers<void>();
         activeOperation = gate.promise;
         return restore(effect).pipe(
           Effect.ensuring(
             Effect.sync(() => {
               if (activeOperation === gate.promise) activeOperation = undefined;
-              scheduleUnload(
-                operation === "model preparation" ? MAX_SPEECH_DURATION_SECONDS * 1000 : 0,
-              );
+              scheduleUnload(operation === "model preparation" ? PREPARED_MODEL_IDLE_MS : 0);
               gate.resolve();
             }),
           ),
@@ -470,6 +499,7 @@ const make = Effect.gen(function* () {
       supportsStreaming: definition.supportsStreaming,
       supportsBufferedStreaming: true,
       supportsModelLinking: true,
+      supportsStreamPcm16: true,
       supportsTranslation: definition.supportsTranslation,
       languages: definition.languages,
       supportsLanguageDetection: definition.supportsLanguageDetection,
@@ -480,6 +510,7 @@ const make = Effect.gen(function* () {
           ? "cpu"
           : "accelerated",
       modelUnloadTimeout: settings.speechModelUnloadTimeout,
+      modelLoadState: activeOperation ? "busy" : model ? "loaded" : "unloaded",
       gpuDevices,
     };
   });
@@ -575,6 +606,7 @@ const make = Effect.gen(function* () {
             ),
           ),
         ),
+        () => downloading?.modelId === selectedModel(settings).id,
       ),
     ),
   );
@@ -623,9 +655,10 @@ const make = Effect.gen(function* () {
             const vadPath = yield* silenceModelPath(loaded, options, false);
             const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
             const customWords = dictionary.map(({ term }) => term);
+            const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
             // The vocabulary capability guarantees plain transcription, not translation.
             const vocabularyFor = (inference: LoadedModel) =>
-              inference.supportsVocabulary && !translateToEnglish ? customWords : [];
+              inference.supportsVocabulary && !translateToEnglish ? recognitionWords : [];
             const transcribeWith = (inference: LoadedModel) =>
               Effect.tryPromise({
                 try: (signal) => {
@@ -640,7 +673,9 @@ const make = Effect.gen(function* () {
                       ...(translateToEnglish
                         ? { task: "translate" as const, targetLanguage: "en" as const }
                         : {}),
-                      ...(vocabularyFor(inference).length > 0 ? { vocabulary: customWords } : {}),
+                      ...(vocabularyFor(inference).length > 0
+                        ? { vocabulary: recognitionWords }
+                        : {}),
                     },
                     options.speechSilenceFiltering,
                     vadPath,
@@ -690,16 +725,20 @@ const make = Effect.gen(function* () {
             ),
           );
         }),
+        () => downloading?.modelId === selectedModel(settings).id,
       );
     },
   );
 
   // Stream setup shares the public startStream span.
-  const openStream = Effect.fnUntraced(function* (options: SpeechTranscriptionOptions) {
+  const openStream = Effect.fnUntraced(function* (
+    options: SpeechTranscriptionOptions,
+    wire: SpeechStreamWire,
+  ) {
     const operation = "streaming transcription";
     yield* requireSupported;
     const released = Promise.withResolvers<void>();
-    // @effect-diagnostics-next-line abortControllerInEffect:off - Stream cancellation must abort native work independently of the caller fiber.
+    // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- Stream cancellation must abort native work independently of the caller fiber.
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, lifetime.signal]);
     let finished = false;
@@ -708,7 +747,7 @@ const make = Effect.gen(function* () {
     let loaded: LoadedModel | undefined;
     yield* Effect.acquireRelease(
       Effect.suspend(() => {
-        if (closing || operationBusy()) return Effect.fail(new SpeechBusyError({ operation }));
+        if (closing || activeOperation) return Effect.fail(new SpeechBusyError({ operation }));
         activeOperation = released.promise;
         activeTranscriptions += 1;
         return Effect.void;
@@ -747,9 +786,11 @@ const make = Effect.gen(function* () {
     );
     const settings = yield* readSettings(operation);
     const definition = selectedModel(settings);
+    if (downloading?.modelId === definition.id) return yield* new SpeechBusyError({ operation });
     const language = effectiveSpeechLanguage(definition, options.speechLanguage);
     const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
     const customWords = dictionary.map(({ term }) => term);
+    const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
     let correct = makeSpeechTextCorrector(customWords, dictionary);
     const modelPath = yield* installedModelPath(definition);
     let streamModel = yield* attempt(operation, () =>
@@ -765,8 +806,8 @@ const make = Effect.gen(function* () {
         streamModel.supportsTranslation &&
         language !== "en";
       const vocabulary =
-        streamModel.supportsVocabulary && !translateToEnglish && customWords.length
-          ? customWords
+        streamModel.supportsVocabulary && !translateToEnglish && recognitionWords.length
+          ? recognitionWords
           : undefined;
       const hint = nativeSpeechLanguage(streamModel.languages, language);
       await streamModel.begin(
@@ -811,7 +852,6 @@ const make = Effect.gen(function* () {
         await recoverOnCpu(cause);
       }
     });
-    let byteLength = 0;
     let busy = false;
     // Client revisions stay monotonic across a native restart, whose own counter resets.
     let revisionBase = 0;
@@ -830,16 +870,12 @@ const make = Effect.gen(function* () {
     return {
       feed: (bytes: Uint8Array) =>
         run(async () => {
-          if (
-            bytes.byteLength > SPEECH_STREAM_MAX_CHUNK_BYTES ||
-            byteLength + bytes.byteLength > MAX_SPEECH_BYTES
-          )
+          if (bytes.byteLength > SPEECH_STREAM_MAX_CHUNK_BYTES)
             throw new SpeechInvalidAudioError({
               byteLength: bytes.byteLength,
               message: "Speech stream audio limit exceeded.",
             });
-          const pcm = decodeSpeechPcm(bytes);
-          byteLength += bytes.byteLength;
+          const pcm = decodeSpeechPcm(bytes, wire.audioEncoding);
           received.push(pcm);
           let update: Awaited<ReturnType<LoadedModel["feed"]>> | undefined;
           try {
@@ -852,12 +888,13 @@ const make = Effect.gen(function* () {
           if (update) lastNativeRevision = update.revision;
           return {
             revision: revisionBase + (update?.revision ?? lastNativeRevision),
-            text: update?.text
-              ? {
-                  committed: correct(update.text.committed),
-                  tentative: correct(update.text.tentative),
-                }
-              : null,
+            text:
+              wire.partialText && update?.text
+                ? {
+                    committed: correct(update.text.committed),
+                    tentative: correct(update.text.tentative),
+                  }
+                : null,
           };
         }),
       finish: run(async () => {
@@ -886,32 +923,47 @@ const make = Effect.gen(function* () {
     status: freshStatus("status"),
     models: readModels,
     prepareModel,
+    unloadModel: Effect.fn("SpeechService.unloadModel")(() =>
+      exclusive(
+        "model unload",
+        requireSupported.pipe(
+          Effect.andThen(attempt("model unload", disposeModel)),
+          Effect.uninterruptible,
+        ),
+        () => false,
+      ),
+    ),
     transcribe,
-    startStream: Effect.fn("SpeechService.startStream")(function* (options) {
+    startStream: Effect.fn("SpeechService.startStream")(function* (
+      options,
+      wire = DEFAULT_STREAM_WIRE,
+    ) {
       const session = yield* Scope.fork(yield* Effect.scope);
-      return yield* openStream(options).pipe(
+      return yield* openStream(options, wire).pipe(
         Scope.provide(session),
         Effect.onError((cause) => Scope.close(session, Exit.failCause(cause))),
       );
     }),
-    downloadModel: Effect.fn("SpeechService.downloadModel")((modelId) =>
-      requireSupported.pipe(
-        Effect.andThen(download(modelId)),
-        Effect.catchTags({ SpeechDownloadCancelledError: () => Effect.void }),
-        Effect.andThen(modelsEffect),
-      ),
-    ),
+    downloadModel: Effect.fn("SpeechService.downloadModel")(function* (modelId) {
+      yield* requireSupported;
+      const cancelled = yield* download(modelId).pipe(
+        Effect.as(false),
+        Effect.catchTags({ SpeechDownloadCancelledError: () => Effect.succeed(true) }),
+      );
+      return { ...(yield* modelsEffect), cancelled };
+    }),
     selectModel: Effect.fn("SpeechService.selectModel")((modelId) =>
       exclusive(
         "model selection",
-        attempt("model selection", async () => {
-          if (!getSpeechModel(modelId)) throw new SpeechModelNotFoundError({ modelId });
-          await disposeModel();
+        Effect.gen(function* () {
+          const definition = getSpeechModel(modelId);
+          if (!definition || !(yield* store.isReady(definition)))
+            return yield* new SpeechModelNotFoundError({ modelId });
+          yield* attempt("model selection", () => disposeModel());
+          yield* writeSettings("model selection", { speechModelId: modelId });
         }),
-      ).pipe(
-        Effect.andThen(writeSettings("model selection", { speechModelId: modelId })),
-        Effect.andThen(modelsEffect),
-      ),
+        () => downloading?.modelId === modelId,
+      ).pipe(Effect.andThen(modelsEffect)),
     ),
     cancelDownload: Effect.fn("SpeechService.cancelDownload")((modelId) =>
       Effect.suspend(() =>
@@ -921,40 +973,30 @@ const make = Effect.gen(function* () {
       ).pipe(Effect.andThen(modelsEffect)),
     ),
     removeModel: Effect.fn("SpeechService.removeModel")((modelId) =>
-      readSettings("model removal").pipe(
-        Effect.flatMap((settings) =>
-          exclusive(
-            "model removal",
-            Effect.gen(function* () {
-              const definition = getSpeechModel(modelId);
-              if (!definition) return yield* new SpeechModelNotFoundError({ modelId });
-              yield* attempt("model removal", async () => {
-                await loading?.catch(() => undefined);
-                if (loadedModelId === modelId) await disposeModel();
-              });
-              yield* store
-                .remove(definition)
-                .pipe(Effect.mapError((cause) => speechError("model removal", cause)));
-              if (selectedModel(settings).id !== modelId) return undefined;
-              const candidates = yield* Effect.forEach(
-                SPEECH_MODELS.filter((candidate) => candidate.id !== modelId),
-                (candidate) =>
-                  store.isReady(candidate).pipe(Effect.map((ready) => ({ candidate, ready }))),
-                { concurrency: "unbounded" },
-              );
-              return candidates.find(({ ready }) => ready)?.candidate.id;
-            }),
-          ).pipe(
-            Effect.flatMap((replacementId) =>
-              replacementId
-                ? writeSettings("model removal", { speechModelId: replacementId }).pipe(
-                    Effect.andThen(modelsEffect),
-                  )
-                : modelsEffect,
-            ),
-          ),
-        ),
-      ),
+      exclusive(
+        "model removal",
+        Effect.gen(function* () {
+          const settings = yield* readSettings("model removal");
+          const definition = getSpeechModel(modelId);
+          if (!definition) return yield* new SpeechModelNotFoundError({ modelId });
+          yield* attempt("model removal", async () => {
+            await loading?.catch(() => undefined);
+            if (loadedModelId === modelId) await disposeModel();
+          });
+          yield* store
+            .remove(definition)
+            .pipe(Effect.mapError((cause) => speechError("model removal", cause)));
+          if (selectedModel(settings).id !== modelId) return;
+          const candidates = yield* Effect.forEach(
+            SPEECH_MODELS.filter((candidate) => candidate.id !== modelId),
+            (candidate) =>
+              store.isReady(candidate).pipe(Effect.map((ready) => ({ candidate, ready }))),
+            { concurrency: "unbounded" },
+          );
+          const replacement = candidates.find(({ ready }) => ready)?.candidate;
+          if (replacement) yield* writeSettings("model removal", { speechModelId: replacement.id });
+        }),
+      ).pipe(Effect.andThen(modelsEffect)),
     ),
     linkModels: Effect.fn("SpeechService.linkModels")(function* (source) {
       yield* requireSupported;
@@ -965,7 +1007,7 @@ const make = Effect.gen(function* () {
           .link(SPEECH_MODELS, source)
           .pipe(Effect.mapError((cause) => speechError("model linking", cause))),
       );
-      const first = linked[0];
+      const first = linked[0]?.id;
       if (first === undefined) return yield* new SpeechModelNotFoundError({ modelId: source });
       if (!(yield* store.isReady(selectedModel(settings))))
         yield* writeSettings("model linking", { speechModelId: first });

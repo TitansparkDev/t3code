@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
@@ -281,5 +282,10 @@ it.effect("recovers one lost start from SQLite without losing the queued message
         });
       }).pipe(Effect.provide(runtimeLayer(dbPath))),
     );
-  }).pipe(Effect.orDie, Effect.provide(NodeServices.layer)),
+  }).pipe(
+    Effect.orDie,
+    Effect.provide(
+      Layer.mergeAll(NodeServices.layer, NodeCrypto.layerDigest, NodeCrypto.layerSecureRandom),
+    ),
+  ),
 );

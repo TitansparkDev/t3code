@@ -1,6 +1,6 @@
-import * as Effect from "effect/Effect";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 
@@ -11,7 +11,7 @@ export interface CachePersistenceItem<A> {
 
 const takeLatest = Effect.fn("takeLatest")(function* <A>(
   queue: Queue.Queue<CachePersistenceItem<A>>,
-  delayMs: 500 | 10_000,
+  delayMs: number,
   initial?: CachePersistenceItem<A>,
 ) {
   let latest = initial;
@@ -30,12 +30,14 @@ const takeLatest = Effect.fn("takeLatest")(function* <A>(
 export const runCachePersistence = Effect.fn("runCachePersistence")(function* <A, E, R>(
   queue: Queue.Queue<CachePersistenceItem<A>>,
   persist: (value: A) => Effect.Effect<void, E, R>,
+  interval: Duration.Input = "10 seconds",
 ) {
+  const intervalMs = Duration.toMillis(interval);
   let next = yield* Queue.take(queue);
   while (true) {
     if (next.flush !== true) next = (yield* takeLatest(queue, 500, next)) ?? next;
     yield* persist(next.snapshot);
-    const pending = yield* takeLatest(queue, 10_000);
+    const pending = yield* takeLatest(queue, intervalMs);
     next = pending === undefined ? yield* Queue.take(queue) : { ...pending, flush: true };
   }
 });

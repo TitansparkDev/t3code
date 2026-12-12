@@ -1,5 +1,6 @@
 import type { ModelSelection } from "@t3tools/contracts";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
+import { useGT } from "gt-react-native";
 import type { ModelOption } from "../lib/modelOptions";
 import { composerEffortDescriptor } from "../features/threads/composerEffort";
 import { AppText as Text } from "./ui/AppText";
@@ -15,8 +16,9 @@ export function ComposerModelControl(props: {
   readonly iconOnly?: boolean;
   readonly onPress: () => void;
 }) {
+  const gt = useGT();
   const badge = props.modelOption?.providerBadge;
-  const label = props.modelOption?.label ?? props.selection?.model ?? "Choose model";
+  const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
   const providerNameLabel = badge
     ? providerInstanceNameLabel({
         provider: props.modelOption?.providerDriver,
@@ -28,7 +30,7 @@ export function ComposerModelControl(props: {
   const shortLabel = props.modelOption?.shortName ?? label;
   return (
     <ComposerInlineControl
-      accessibilityLabel={["Model", label, badge?.showBadge ? badge.displayName : null]
+      accessibilityLabel={[gt`Model`, label, badge?.showBadge ? badge.displayName : null]
         .filter(Boolean)
         .join(", ")}
       size={props.size}
@@ -80,14 +82,15 @@ export function ComposerEffortControl(props: {
   readonly iconOnly?: boolean;
   readonly onPress: (descriptorId: string) => void;
 }) {
+  const gt = useGT();
   const descriptor = composerEffortDescriptor(props.modelOption, props.selection, props.prompt);
   if (!descriptor) return null;
   const value =
     getProviderOptionCurrentLabel(descriptor, props.selection, props.reportedSelection) ??
-    "Default";
+    gt`Default`;
   return (
     <ComposerInlineControl
-      accessibilityLabel={`${descriptor.label}: ${value}`}
+      accessibilityLabel={gt`${{ setting: descriptor.label }}: ${{ value }}`}
       size={props.size}
       disabled={props.disabled}
       icon="slider.horizontal.3"

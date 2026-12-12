@@ -28,13 +28,11 @@ export function resetsRetryBackoff(reason: ConnectionWakeup): boolean {
   );
 }
 
+// A mobile resume leaves freshness to the supervisor's probe: a socket that answers it has
+// delivered every earlier update, and a socket that fails it is replaced, which resubscribes.
+// A native background wake (Android) resubscribes to catch up on missed events.
 export function shouldResubscribeAfterWakeup(reason: ConnectionWakeup): boolean {
-  return (
-    reason === "application-active" ||
-    reason === "application-active-probe" ||
-    reason === "application-active-long" ||
-    reason === "native-wake"
-  );
+  return reason === "application-active" || reason === "native-wake";
 }
 
 // A brief app switch (the mobile probe) does not justify listing the whole account again.

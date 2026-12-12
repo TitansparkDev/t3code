@@ -1,3 +1,4 @@
+import { useGT } from "gt-react-native";
 import { View } from "react-native";
 import { Notice } from "../../components/ui/Notice";
 
@@ -8,10 +9,13 @@ export function ComposerErrorNotice(props: {
   readonly recovery?: string | null;
   readonly onDismiss: () => void;
 }) {
+  const gt = useGT();
   const message = [
     props.message,
-    ...(props.stage === undefined ? [] : [`Failure stage: ${props.stage ?? "unknown"}.`]),
-    ...(props.reason ? [`Reason: ${props.reason}.`] : []),
+    ...(props.stage === undefined
+      ? []
+      : [gt`Failure stage: ${{ stage: props.stage ?? "unknown" }}.`]),
+    ...(props.reason ? [gt`Reason: ${{ reason: props.reason }}.`] : []),
     ...(props.recovery ? [props.recovery] : []),
   ].join("\n");
   return (
@@ -22,7 +26,7 @@ export function ComposerErrorNotice(props: {
         iconTone="danger"
         floating
         onDismiss={props.onDismiss}
-        dismissLabel="Dismiss error"
+        dismissLabel={gt`Dismiss error`}
       />
     </View>
   );

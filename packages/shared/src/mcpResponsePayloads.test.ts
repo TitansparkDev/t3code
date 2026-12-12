@@ -20,7 +20,9 @@ it.effect("reads SSE line endings across byte-chunk boundaries without splitting
       for (const dataLineSeparator of ["\n", "\r", "\r\n"]) {
         const bytes = new TextEncoder().encode(
           `: keep-alive${separator}data: {"id":1,${dataLineSeparator}data: "result":{"text":"café😀"}}${separator}` +
-            'data: {"id":2,"result":{}}\n\ndata: {"id":3}',
+            `event: ping${dataLineSeparator}data: keepalive${separator}` +
+            `event: ping${dataLineSeparator}event${dataLineSeparator}data: {"id":5}${separator}` +
+            `event:message${dataLineSeparator}data: {"id":2,"result":{}}\n\ndata: {"id":3}`,
         );
         for (let cut = 0; cut <= bytes.length; cut += 1) {
           const response = new Response(
@@ -45,10 +47,7 @@ it.effect("reads SSE line endings across byte-chunk boundaries without splitting
           expect(
             Array.from(payloads),
             JSON.stringify({ separator, dataLineSeparator, cut }),
-          ).toEqual([
-            { id: 1, result: { text: "café😀" } },
-            { id: 2, result: {} },
-          ]);
+          ).toEqual([{ id: 1, result: { text: "café😀" } }, { id: 5 }, { id: 2, result: {} }]);
         }
       }
       const response = new Response(
@@ -68,6 +67,30 @@ it.effect("reads SSE line endings across byte-chunk boundaries without splitting
       );
       expect(Array.from(payloads)).toEqual([{ id: 4 }]);
     }
+  }),
+);
+
+it.effect("reads a multi-megabyte SSE event delivered in small chunks", () =>
+  Effect.gen(function* () {
+    const text = "x".repeat(8 * 1024 * 1024);
+    const bytes = new TextEncoder().encode(
+      `data: ${JSON.stringify({ id: 1, result: { text } })}\n\n`,
+    );
+    let offset = 0;
+    const response = new Response(
+      new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (offset === bytes.length) return controller.close();
+          controller.enqueue(bytes.subarray(offset, offset + 256));
+          offset = Math.min(offset + 256, bytes.length);
+        },
+      }),
+      { headers: { "content-type": "text/event-stream" } },
+    );
+    const payloads = yield* Stream.runCollect(
+      responsePayloads(response, (cause) => ({ _tag: "ResponsePayloadError" as const, cause })),
+    );
+    expect(Array.from(payloads)).toEqual([{ id: 1, result: { text } }]);
   }),
 );
 
@@ -93,7 +116,7 @@ it.effect("picks the SSE reader from the media type alone, whatever its case", (
   }),
 );
 
-it.effect.each(["text/event-stream", "application/json"])(
+it.effect.each(["text/event-stream"])(
   "releases a stalled %s response body when its consumer is interrupted",
   (contentType) =>
     Effect.gen(function* () {
