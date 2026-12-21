@@ -9,7 +9,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-export const ORCHESTRATION_CACHE_SCHEMA_VERSION = 3 as const;
+// 3 can hold rows whose thread `group` an older decoder dropped; replay never resends it.
+export const ORCHESTRATION_CACHE_SCHEMA_VERSION = 4 as const;
 // Older caches may hold human turns that bypassed server history budgets (upstream's 5) or predate
 // `requiresSnapshot` (this fork's 5). 6 is the compact format (threadCacheEncoding.ts), and 7 can
 // hold deferred-turn folds.

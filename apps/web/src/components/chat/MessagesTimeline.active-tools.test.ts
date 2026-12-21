@@ -51,6 +51,42 @@ describe("long active tool groups", () => {
   );
 });
 
+it.each([
+  { status: "inProgress", label: "Running pwd" },
+  { status: "completed", label: "Ran pwd" },
+] as const)("labels a $status command in an active turn as $label", ({ status, label }) => {
+  const runId = RunId.make("active-run");
+  const createdAt = "2026-10-12T00:00:00Z";
+  const rows = deriveMessagesTimelineRows({
+    timelineEntries: [
+      {
+        id: "command",
+        kind: "work",
+        createdAt,
+        entry: {
+          id: "command",
+          createdAt,
+          runId,
+          label: "Command",
+          tone: "tool",
+          itemType: "command_execution",
+          command: "pwd",
+          toolLifecycleStatus: status,
+        },
+      },
+    ],
+    isWorking: true,
+    runningRunId: runId,
+    activeTurnStartedAt: createdAt,
+    turnDiffSummaries: [],
+    supportsConversationRollback: false,
+  });
+
+  const row = rows.find((row) => row.kind === "work-live");
+  expect(row?.active).toBe(true);
+  expect(row && liveWorkEntryLabel(row.entry, undefined, row.active)).toBe(label);
+});
+
 describe("activity history beside a live tail", () => {
   const runId = RunId.make("history-run");
   const createdAt = "2026-10-12T00:00:00Z";
@@ -99,28 +135,6 @@ describe("activity history beside a live tail", () => {
       ...(input.expandedRunIds ? { expandedRunIds: input.expandedRunIds } : {}),
       ...(input.expandedWorkGroupIds ? { expandedWorkGroupIds: input.expandedWorkGroupIds } : {}),
     });
-
-  it("labels a finished latest tool in past tense while the turn keeps running", () => {
-    const entries = [
-      ...history,
-      work("cmd-2", { itemType: "command_execution", command: "pwd", label: "Ran pwd" }),
-    ];
-    const live = derive({ entries, working: true }).find((row) => row.kind === "work-live");
-    expect(live).toMatchObject({ active: true, groupedEntries: entries.map((entry) => entry) });
-    expect(
-      live?.kind === "work-live" && liveWorkEntryLabel(live.entry, undefined, live.active),
-    ).toBe("Ran pwd");
-
-    const running = entries.map((entry) =>
-      entry.id === "cmd-2" ? { ...entry, toolLifecycleStatus: "inProgress" as const } : entry,
-    );
-    const runningLive = derive({ entries: running, working: true }).find(
-      (row) => row.kind === "work-live",
-    );
-    expect(
-      runningLive?.kind === "work-live" && liveWorkEntryLabel(runningLive.entry, undefined, true),
-    ).toBe("Running pwd");
-  });
 
   it("keeps every settled entry reachable through a counted, expandable group", () => {
     const settled = [

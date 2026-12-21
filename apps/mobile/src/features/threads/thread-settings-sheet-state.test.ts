@@ -13,9 +13,9 @@ import {
 } from "../../state/use-model-option-memory";
 import {
   canCommitPendingModel,
-  modelMatchesCatalogQuery,
+  favoriteCatalogModels,
   pendingModelAfterPress,
-  visibleCatalogModels,
+  searchCatalogModels,
 } from "./thread-settings-sheet-state";
 
 function modelOption(
@@ -75,12 +75,17 @@ afterEach(() => {
 });
 
 describe("thread settings sheet state", () => {
-  it("finds a model whose name and query encode the same accent differently", () => {
-    const model = { ...modelOption("cafe-pro"), label: "Café Pro" };
-    expect(modelMatchesCatalogQuery({ model, providerLabel: "Pi", query: "Café Pro" })).toBe(true);
+  it("excludes a retired selection from the visible favorites", () => {
+    const retired = { ...modelOption("old"), isRetired: true };
+    expect(
+      favoriteCatalogModels(
+        [{ providerKey: "codex", providerLabel: "Codex", models: [retired, modelOption("new")] }],
+        new Set([retired.key]),
+      ),
+    ).toEqual([]);
   });
 
-  it("previews remembered options before Save when switching models", () => {
+  it("restores remembered options when switching models", () => {
     const remembered = [
       { id: "effort", value: "high" },
       { id: "serviceTier", value: "priority" },
@@ -89,7 +94,6 @@ describe("thread settings sheet state", () => {
     const pressed = modelOption("gpt-other");
 
     const pending = pendingModelAfterPress({
-      current: modelOption("gpt-next"),
       pressed,
       pressedIsApplied: false,
       restoreSelection: withRememberedModelOptions,
@@ -106,32 +110,18 @@ describe("thread settings sheet state", () => {
     expect(pending?.selection).toEqual(withRememberedModelOptions(pressed.selection));
   });
 
-  it("finds legacy models by search without enabling Show legacy models", () => {
+  it("finds legacy models by search", () => {
     const legacy = { ...modelOption("gpt-old"), isLegacy: true };
-    const visible = (input: {
-      readonly query: string;
-      readonly favoritesOnly?: boolean;
-      readonly favoriteKeys?: ReadonlySet<string>;
-    }) =>
-      visibleCatalogModels({
-        models: [legacy],
-        providerLabel: "Codex",
-        query: input.query,
-        favoriteKeys: input.favoriteKeys ?? new Set(),
-        favoritesOnly: input.favoritesOnly ?? false,
-        showLegacy: false,
-        isDisplayed: () => false,
-      });
-
-    expect(visible({ query: "" })).toEqual([]);
-    expect(visible({ query: "   " })).toEqual([]);
-    expect(visible({ query: "gpt-old" })).toEqual([legacy]);
     expect(
-      visible({ query: "", favoritesOnly: true, favoriteKeys: new Set([legacy.key]) }),
+      searchCatalogModels(
+        [{ providerKey: "codex", providerLabel: "Codex", models: [legacy] }],
+        "gpt-old",
+        new Set(),
+      ),
     ).toEqual([legacy]);
   });
 
-  it("cannot save a staged model after sign-out removes it from the catalog", () => {
+  it("cannot select a model after sign-out removes it from the catalog", () => {
     const pending = modelOption("gemini-native");
     const group = { providerKey: "codex", providerLabel: "Codex", models: [pending] };
 

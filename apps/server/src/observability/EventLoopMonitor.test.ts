@@ -9,11 +9,8 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as EventLoopMonitor from "./EventLoopMonitor.ts";
 
-const ms = (value: number) => value * 1e6;
-
-// Node reports a stall of S as a gap of up to S + 1 s, the histogram resolution.
 const stalled: EventLoopMonitor.EventLoopReadings = {
-  delayMaxNs: ms(5_950),
+  delayMaxMs: 4_950,
   activeMs: 6_200,
   utilization: 0.176,
   usage: {
@@ -29,7 +26,7 @@ const stalled: EventLoopMonitor.EventLoopReadings = {
   loadAverage: 219.43,
   cpuCount: 18,
 };
-const quiet: EventLoopMonitor.EventLoopReadings = { ...stalled, delayMaxNs: ms(2_950) };
+const quiet: EventLoopMonitor.EventLoopReadings = { ...stalled, delayMaxMs: 1_950 };
 
 const monitor = (
   samples: Array<EventLoopMonitor.EventLoopReadings>,
@@ -41,6 +38,18 @@ const monitor = (
       stallLog,
     ),
   );
+
+describe("makeLagTracker", () => {
+  it("reports a stall that starts right after an on-demand sample", () => {
+    const lag = EventLoopMonitor.makeLagTracker(1_000, 0);
+    for (let now = 1_000; now <= 20_000; now += 1_000) lag.tick(now);
+    // A connecting client samples, then the loop blocks until the scheduled sample runs.
+    assert.strictEqual(lag.take(20_000), 0);
+    assert.strictEqual(lag.take(35_200), 14_200);
+    lag.tick(35_210);
+    assert.strictEqual(lag.take(36_000), 0);
+  });
+});
 
 describe("EventLoopMonitor", () => {
   it.effect("records a warning span only for samples that saw a stall", () =>
@@ -88,7 +97,7 @@ describe("EventLoopMonitor", () => {
       const fs = yield* FileSystem.FileSystem;
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-event-loop-" });
       const filePath = `${directory}/event-loop-stalls.ndjson`;
-      yield* monitor([stalled, stalled, stalled, { ...stalled, delayMaxNs: ms(7_000) }], {
+      yield* monitor([stalled, stalled, stalled, { ...stalled, delayMaxMs: 6_000 }], {
         filePath,
         maxBytes: 300,
       });

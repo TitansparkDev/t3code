@@ -10,6 +10,9 @@ const FORK_MIGRATIONS = new Map([
   [56, "ProjectionThreadSchemaCompatibility"],
 ]);
 
+export const isForkMigration = ({ id, name }: { readonly id: number; readonly name: string }) =>
+  FORK_MIGRATIONS.get(id) === name;
+
 export const reconcileForkMigrations = Effect.fn("reconcileForkMigrations")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const tables = yield* sql`
