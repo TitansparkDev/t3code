@@ -18,7 +18,7 @@ export const DEFAULT_THREAD_SNAPSHOT_RETENTION: ThreadSnapshotRetentionPolicy = 
  */
 export function createThreadSnapshotRetention<T>(
   policy: ThreadSnapshotRetentionPolicy,
-  // @effect-diagnostics-next-line globalDate:off -- synchronous atom getters have no Effect fiber to read Clock from
+  // oxlint-disable-next-line effecttsgo/global-date -- synchronous atom getters have no Effect fiber to read Clock from
   clock: () => number = () => Date.now(),
 ) {
   type Entry = {

@@ -301,7 +301,9 @@ export function UsagePage() {
       const error = Cause.squash(result.cause);
       toastManager.add({
         type: "error",
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
         title: "Couldn't refresh limits",
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
         description: error instanceof Error ? error.message : "An error occurred.",
       });
     });

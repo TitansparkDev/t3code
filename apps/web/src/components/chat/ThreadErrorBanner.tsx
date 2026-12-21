@@ -129,8 +129,11 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
               <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
               <p className="text-muted-foreground">
                 {errorStage === "unknown" || errorStage == null
-                  ? "The failure stage is unavailable."
-                  : `Failed during ${errorStage.replaceAll("_", " ")}.`}
+                  ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
+                    "The failure stage is unavailable."
+                  : // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
+                    `Failed during ${errorStage.replaceAll("_", " ")}.`}
+                {/* oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only */}
                 {errorCode ? ` Reason: ${errorCode}.` : ""}
               </p>
               {recovery ? <p>{recovery}</p> : null}

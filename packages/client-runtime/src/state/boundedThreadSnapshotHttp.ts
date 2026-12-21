@@ -280,7 +280,7 @@ export const layer: Layer.Layer<
       );
     });
     return ThreadSnapshotLoader.ThreadSnapshotLoader.of({
-      // @effect-diagnostics-next-line effectFnOpportunity:off - loadUncoalesced owns the span; this only shares it.
+      // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- loadUncoalesced owns the span; this only shares it
       load: (prepared, threadId, options) =>
         loadCoalesced(prepared, threadId, options, loadUncoalesced),
     });

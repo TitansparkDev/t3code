@@ -1225,7 +1225,7 @@ const withToolAnalytics =
           McpServer.McpServer,
           McpServer.McpServer.of({
             ...server,
-            // @effect-diagnostics-next-line effectFnOpportunity:off - request instrumentation owns the span (see withToolAnalytics).
+            // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- request instrumentation owns the span (see withToolAnalytics)
             addTool: (options) =>
               server.addTool({
                 ...options,

@@ -329,6 +329,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handlePullRequestsClick}
             />
           ) : null}
+          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only */}
           <SidebarUtilityItem icon={<TargetIcon />} label="Goals" onClick={handleGoalsClick} />
           {issuesSupported && !hiddenEntries.includes("issues") ? (
             <SidebarUtilityItem

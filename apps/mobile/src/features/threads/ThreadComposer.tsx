@@ -466,7 +466,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       currentModelSelection.instanceId,
       props.serverConfig?.providers ?? [],
       props.serverConfig?.usageLimitSources ?? [],
-      // oxlint-disable-next-line react/purity -- runs when the limits button is pressed, not during render
       Date.now(),
       currentModelSelection.model,
     );

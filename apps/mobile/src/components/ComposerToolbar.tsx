@@ -482,10 +482,13 @@ export function ComposerContextWindowButton(props: {
     <Pressable
       accessibilityLabel={
         props.usage.maxTokens !== null && usedPercentage
-          ? `Context window ${usedPercentage} used`
-          : `Context window ${formatContextWindowTokens(props.usage.usedTokens)} tokens used`
+          ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
+            `Context window ${usedPercentage} used`
+          : // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
+            `Context window ${formatContextWindowTokens(props.usage.usedTokens)} tokens used`
       }
       accessibilityRole="button"
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
       accessibilityHint="Shows the context window breakdown"
       className="size-[44px] shrink-0 items-center justify-center rounded-full active:opacity-70"
       onPress={props.onPress}

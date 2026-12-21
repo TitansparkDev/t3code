@@ -5502,6 +5502,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     )}
                     compactDisabled={compactDisabled || noProviderAvailable || isSendBusy}
                     compactDisabledReason={
+                      // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
                       noProviderAvailable ? "Compacting is unavailable right now" : null
                     }
                     onCompactContext={compactThreadContextStable}

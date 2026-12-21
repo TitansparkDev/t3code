@@ -410,9 +410,12 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
           }}
         >
           <View className="flex-row items-center justify-between gap-4 px-1">
+            {/* oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only */}
             <Text className="text-base font-t3-medium text-foreground">Goal</Text>
             <ThemedSwitch
+              // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
               accessibilityHint="Set up agents that keep working until nothing is left"
+              // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
               accessibilityLabel="Goal"
               onValueChange={setGoalMode}
               value={goalMode}

@@ -710,6 +710,7 @@ export function turnItemHasDetail(item: OrchestrationV2TurnItem): boolean {
  */
 export function turnItemDetailUnavailableLabel(item: OrchestrationV2TurnItem): string | null {
   return item.type === "subagent" && item.childThreadId === null
-    ? "Details unavailable for this subagent."
+    ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
+      "Details unavailable for this subagent."
     : null;
 }

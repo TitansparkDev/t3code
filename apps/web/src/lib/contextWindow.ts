@@ -69,6 +69,7 @@ export function formatContextWindowCompactionNote(
   if (usage.compactsAutomatically === true) {
     return formatContextWindowCompactionMessage(usage.autoCompactThreshold);
   }
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- fork-only copy is English only
   if (usage.compactsAutomatically === false) return "Compacts only when you ask.";
   return null;
 }

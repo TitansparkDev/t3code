@@ -780,7 +780,6 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
         // A disabled interval disables the exhausted-window refresh too.
         const exhaustedWindowElapsed =
           intervalMs > 0 ? waitForExhaustedWindowRefresh.pipe(Effect.as(true)) : Effect.never;
-        // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- races the interval against a settings-change signal, not a timeout
         return Effect.raceFirst(
           Effect.raceFirst(intervalElapsed, exhaustedWindowElapsed),
           Queue.take(refreshIntervalChanges).pipe(Effect.as(false)),
