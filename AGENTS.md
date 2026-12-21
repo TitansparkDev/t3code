@@ -161,6 +161,12 @@ Read the matching doc before changing code in that area; code review enforces th
 
 ## Recent request log
 
+- 2026-12-21 — v0.1.22: merged upstream/main up to `aa893fc2cc3` (3,350+ commits). Upstream's typecheck runs
+  inside lint now (`effect-tsgo vp check`), and its adapter files lost the `V2` suffix. Dropped the fork's
+  per-thread mobile reading position because upstream replaced it (threads open at the last user message).
+  Fixed a fork bug its new replay tests exposed: a provider process that exited right after a turn had its
+  undelivered events thrown away, so a finished turn showed as failed. Android is 2.6.3 (versionCode 21).
+  Tests need Node 26.14 (`VP_NODE_VERSION=26.14.0`), and `AntigravityRuntimeHealth` needs no real `agy` on PATH.
 - 2026-12-12 — v0.1.21: merged upstream/main up to `e3223721890`. Upstream's Grok Build SDK replaces its
   Grok ACP package, subagents show inline on mobile, and Antigravity limits come from `agy usage`. Kept
   from the fork: cleanup-on-by-default worktree settings, no Undo after settling a thread, and Stop
