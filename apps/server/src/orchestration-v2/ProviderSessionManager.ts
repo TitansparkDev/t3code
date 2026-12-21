@@ -397,16 +397,14 @@ interface IdleThreadUnload {
 }
 
 interface SessionSubscriber {
-  readonly queue: Queue.Queue<ProviderSessionEventSignal, Cause.Done>;
+  readonly queue: ProviderSessionEventQueue;
   readonly accept: ((event: ProviderAdapter.ProviderAdapterEvent) => boolean) | undefined;
 }
 
-type ProviderSessionEventSignal =
-  | { readonly type: "event"; readonly event: ProviderAdapter.ProviderAdapterEvent }
-  | {
-      readonly type: "failure";
-      readonly cause: Cause.Cause<ProviderAdapter.ProviderAdapterError>;
-    };
+type ProviderSessionEventQueue = Queue.Queue<
+  ProviderAdapter.ProviderAdapterEvent,
+  ProviderAdapter.ProviderAdapterError | Cause.Done
+>;
 
 export interface ProviderSessionManagerV2LayerOptions {
   readonly idleTimeoutMs?: number;
@@ -1005,7 +1003,7 @@ export const layerWithOptions = (
             );
 
       const subscriberReleaseCleanup = new WeakMap<
-        Queue.Queue<ProviderSessionEventSignal, Cause.Done>,
+        ProviderSessionEventQueue,
         Effect.Effect<void>
       >();
 
@@ -1020,13 +1018,13 @@ export const layerWithOptions = (
         subscribers: LiveSessionEntry["eventSubscribers"],
         event: ProviderAdapter.ProviderAdapterEvent,
       ) {
-        const signal = { type: "event", event } as const;
         for (const { queue, accept } of (yield* Ref.get(subscribers)).values()) {
-          if (accept === undefined || accept(event)) yield* Queue.offer(queue, signal);
+          if (accept === undefined || accept(event)) yield* Queue.offer(queue, event);
         }
       });
 
-      // A bounded subscriber queue may be full, so clear it before the failure is offered.
+      // Fails the queue rather than offering to it: a full queue cannot block the release, and
+      // events published before the provider exited, such as its terminal, still drain first.
       const failSubscribers = Effect.fn("ProviderSessionManager.failSubscribers")(function* (
         entry: LiveSessionEntry,
         detail: string,
@@ -1047,11 +1045,7 @@ export const layerWithOptions = (
           subscribers.values(),
           ({ queue }) => {
             subscriberReleaseCleanup.set(queue, cleanup);
-            return Queue.clear(queue).pipe(
-              Effect.andThen(
-                Queue.offer(queue, { type: "failure", cause: cause ?? Cause.fail(error) }),
-              ),
-            );
+            return Queue.failCause(queue, cause ?? Cause.fail(error));
           },
           { discard: true },
         );
@@ -1065,7 +1059,8 @@ export const layerWithOptions = (
           const subscribers = yield* Ref.getAndSet(entry.eventSubscribers, new Map());
           yield* Effect.forEach(
             subscribers.values(),
-            ({ queue }) => Queue.clear(queue).pipe(Effect.andThen(Queue.interrupt(queue))),
+            ({ queue }) =>
+              Queue.clear(queue).pipe(Effect.ignore, Effect.andThen(Queue.interrupt(queue))),
             { discard: true },
           );
         },
@@ -2830,9 +2825,10 @@ export const layerWithOptions = (
         ): Effect.fn.Return<ProviderAdapter.ProviderAdapterEventSubscription> {
           // Backpressure the provider event source when a subscriber is slow; an
           // unbounded queue could otherwise retain a whole transcript in RAM.
-          const queue = yield* Queue.bounded<ProviderSessionEventSignal, Cause.Done>(
-            PROVIDER_EVENT_QUEUE_CAPACITY,
-          );
+          const queue: ProviderSessionEventQueue = yield* Queue.bounded<
+            ProviderAdapter.ProviderAdapterEvent,
+            ProviderAdapter.ProviderAdapterError | Cause.Done
+          >(PROVIDER_EVENT_QUEUE_CAPACITY);
           const subscriberId = yield* Ref.getAndUpdate(nextSubscriberId, (value) => value + 1);
           yield* Ref.update(subscribers, (current) => {
             const updated = new Map(current);
@@ -2849,7 +2845,11 @@ export const layerWithOptions = (
           }).pipe(
             Effect.flatMap((removed) =>
               removed
-                ? Queue.clear(queue).pipe(Effect.andThen(Queue.end(queue)), Effect.asVoid)
+                ? Queue.clear(queue).pipe(
+                    Effect.ignore,
+                    Effect.andThen(Queue.end(queue)),
+                    Effect.asVoid,
+                  )
                 : Effect.void,
             ),
             // Detached so the consumer's run failure is not ordered behind release cleanup.
@@ -2861,14 +2861,7 @@ export const layerWithOptions = (
               }),
             ),
           );
-          const events = Stream.fromQueue(queue).pipe(
-            Stream.mapEffect((signal) =>
-              signal.type === "event"
-                ? Effect.succeed(signal.event)
-                : Effect.failCause(signal.cause),
-            ),
-            Stream.ensuring(close),
-          );
+          const events = Stream.fromQueue(queue).pipe(Stream.ensuring(close));
           return { events, close } satisfies ProviderAdapter.ProviderAdapterEventSubscription;
         },
       );

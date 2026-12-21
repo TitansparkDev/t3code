@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { EventId, ProjectId, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import type { Goal, GoalSettings } from "@t3tools/contracts/goals";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -157,6 +158,7 @@ const makeHarnessWith = (spacing: number) =>
               return true;
             },
           }),
+          // oxlint-disable-next-line t3code/no-mock-soup-in-tests -- only getProviders is read; the real registry probes CLIs
           Layer.mock(ProviderRegistry)({ getProviders: Ref.get(providers) }),
           Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "t3code-goals-test-" })),
         ),
@@ -479,12 +481,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GoalService", (i
         yield* service.create(settings({ concurrency: 1 }));
         const [only] = yield* harness.waitFor("thread.create", 1);
         const threadId = threadIdOf(only);
+        // Earlier tests in this layer have already moved the shared clock.
+        const retryAt = DateTime.formatIso(DateTime.add(yield* DateTime.now, { hours: 1 }));
         yield* harness.sessionEvent(threadId, { status: "running", activeTurnId: "turn-1" });
         yield* harness.sessionEvent(threadId, {
           status: "rate-limited",
           activeTurnId: null,
           lastErrorClass: "usage_limit",
-          retryAt: "1970-01-01T01:00:00.000Z",
+          retryAt,
         });
         yield* waitForGoal((goal) => goal?.chats[0]?.waitingForLimit === true);
         const [goal] = yield* service.list;
@@ -771,7 +775,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GoalService", (i
         const [settle] = yield* harness.waitFor("thread.settle", 1);
         expect(settle).toEqual({ type: "thread.settle", threadId });
         expect((yield* service.list)[0]?.chats[0]?.status).toBe("completed");
-        while (!(yield* service.list)[0]?.chats[0]?.settled) yield* Effect.yieldNow;
+        yield* waitForGoal((goal) => goal?.chats[0]?.settled === true);
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
     }),
   );
@@ -843,7 +847,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GoalService", (i
         yield* TestClock.adjust("5 seconds");
         const [settle] = yield* harness.waitFor("thread.settle", 1);
         expect(settle).toEqual({ type: "thread.settle", threadId });
-        while (!(yield* service.list)[0]?.chats[0]?.settled) yield* Effect.yieldNow;
+        yield* waitForGoal((goal) => goal?.chats[0]?.settled === true);
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
     }),
   );

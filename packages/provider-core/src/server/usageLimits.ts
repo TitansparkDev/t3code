@@ -194,7 +194,11 @@ export function resolveUsageLimitsAfterProbe(input: {
     ) {
       const merged = new Map(probed.windows.map((window) => [window.id, window]));
       for (const window of published.windows) {
-        if ((updateTimes.get(window) ?? "") > probed.checkedAt) merged.set(window.id, window);
+        const updatedAt = updateTimes.get(window) ?? "";
+        if (updatedAt <= probed.checkedAt) continue;
+        const newer = withProbedWindowTimes(window, merged.get(window.id));
+        updateTimes.set(newer, updatedAt);
+        merged.set(window.id, newer);
       }
       const windows = sortWindows(merged.values());
       probes.set(windows, probed);
@@ -209,6 +213,22 @@ export function resolveUsageLimitsAfterProbe(input: {
   return probed;
 }
 
+// A usage tick can omit the reset time and duration that the probe of the same window read.
+function withProbedWindowTimes(
+  newer: ServerProviderUsageWindow,
+  probed: ServerProviderUsageWindow | undefined,
+): ServerProviderUsageWindow {
+  return {
+    ...newer,
+    ...(newer.resetsAt === undefined && probed?.resetsAt !== undefined
+      ? { resetsAt: probed.resetsAt }
+      : {}),
+    ...(newer.windowDurationMins === undefined && probed?.windowDurationMins !== undefined
+      ? { windowDurationMins: probed.windowDurationMins }
+      : {}),
+  };
+}
+
 // A newer published window wins per id; the probe supplies windows the event did not carry.
 function mergeWindowsById(
   probed: ReadonlyArray<ServerProviderUsageWindow>,
@@ -219,16 +239,7 @@ function mergeWindowsById(
   return [
     ...probed.map((window) => {
       const newer = publishedById.get(window.id);
-      if (!newer) return window;
-      return {
-        ...newer,
-        ...(newer.resetsAt === undefined && window.resetsAt !== undefined
-          ? { resetsAt: window.resetsAt }
-          : {}),
-        ...(newer.windowDurationMins === undefined && window.windowDurationMins !== undefined
-          ? { windowDurationMins: window.windowDurationMins }
-          : {}),
-      };
+      return newer ? withProbedWindowTimes(newer, window) : window;
     }),
     ...published.filter((window) => !probedIds.has(window.id)),
   ];

@@ -174,7 +174,7 @@ describe("Spec: Steering & Completion Races", () => {
     );
   });
 
-  it.effect("keeps the queue held when a steer fails after Stop and provider completion", () => {
+  it.effect("keeps the queue held when Stop cancels a steer and the provider completes", () => {
     const t1 = Thread.ref("stop-before-steer-failure");
     return story(
       Story.runningTurn(t1, "first"),
@@ -184,8 +184,8 @@ describe("Spec: Steering & Completion Races", () => {
       Story.when(Thread.stop(t1)),
       Story.call(Provider.interruptTurn, { threadId: t1 }),
       Story.succeed(Provider.interruptTurn),
+      // Stop cancels the in-flight steer, so there is no late failure to deliver.
       Story.emit(Provider.turnCompleted(t1)),
-      Story.fail(Provider.steerTurn, Provider.steerError("turn already completed")),
       Story.runs(t1, ["interrupted", "queued:held"]),
     );
   });

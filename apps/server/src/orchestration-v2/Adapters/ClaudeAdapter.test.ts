@@ -7781,7 +7781,10 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
   it.effect("forces an interrupted result when Claude never acknowledges query close", () =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness({
-        query: { closeEndsStream: false, onClose: () => Effect.never },
+        query: {
+          closeEndsStream: (index) => index > 0,
+          onClose: (_ctrl, index) => (index === 0 ? Effect.never : Effect.void),
+        },
       });
       yield* h.startTurn("Stop without a terminal frame.");
       const active = yield* h.harness.awaitEventOf(
