@@ -445,7 +445,8 @@ export function formatContextWindowUpdatedAt(updatedAt: string): string | null {
   );
 }
 
-export function formatContextWindowCompactionMessage(
+/* oxlint-disable t3code/no-untranslated-copy -- the fork's context details are English only */
+function formatContextWindowCompactionMessage(
   modelDisplayName: string | null | undefined,
   autoCompactThreshold?: number | null,
 ): string {
@@ -468,3 +469,4 @@ export function formatContextWindowCompactionNote(
   if (usage.compactsAutomatically === false) return "Compacts only when you ask.";
   return null;
 }
+/* oxlint-enable t3code/no-untranslated-copy */
