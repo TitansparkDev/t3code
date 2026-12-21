@@ -1511,12 +1511,14 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       const release = yield* Deferred.make<void>();
       const { harness, thread } = yield* openCodexHarness({
         scenario: `steer-delivery-${scenario.end}-${scenario.recorded}`,
+        promptSuggestions: Effect.succeed(true),
         client: {
           onTurnStart: ({ threadId, turnId, controller }) =>
             Deferred.await(release).pipe(
               Effect.andThen(controller.completeTurn({ threadId, turnId, status: scenario.end })),
             ),
           onRequest: (method, params, ctrl, fallback) => {
+            if (method === "thread/sample") return Effect.succeed({ text: "Run tests" });
             if (method !== "turn/steer") return fallback();
             const { threadId, expectedTurnId } = params as {
               readonly threadId: string;
@@ -1555,7 +1557,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           },
         },
       });
-      const turn = yield* thread.startTurn("Work.");
+      const turn = yield* thread.startTurn("Work.", { createdBy: "agent", creationSource: "mcp" });
       yield* turn.awaitStarted();
       const steered = yield* turn
         .steer("Use the smaller change.", {
@@ -1565,6 +1567,10 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         .pipe(Effect.exit);
       assert.equal(Exit.isFailure(steered), scenario.rejected);
       assert.equal((yield* turn.awaitTerminal()).status, scenario.end);
+      if (scenario.recorded) {
+        const suggestion = yield* harness.awaitEventOf("prompt_suggestion.updated");
+        assert.equal(suggestion.runId, turn.runId);
+      }
       assert.deepEqual(
         harness.eventsOf("steer.updated").map((event) => ({
           messageId: event.messageId,
@@ -2072,13 +2078,16 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           },
         },
       );
-      const { turn: first } = yield* thread.turn("Add a subtract function.");
+      yield* thread.turn("Review this change.", { createdBy: "agent", creationSource: "mcp" });
+      const { turn: human } = yield* thread.turn("Add a subtract function.", {
+        creationSource: "mobile",
+      });
       const suggestion = yield* harness.awaitEventOf("prompt_suggestion.updated");
       assert.deepEqual(suggestion, {
         type: "prompt_suggestion.updated",
         driver: CODEX_DRIVER_KIND,
         threadId: thread.threadId,
-        runId: first.runId,
+        runId: human.runId,
         text: "add tests for subtract",
       });
 
@@ -2090,6 +2099,8 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       assert.include(receipt, '"cached_input_tokens":11264');
       assert.notInclude(receipt, "add tests for subtract");
 
+      yield* thread.turn("Check CI.", { scheduledTaskId: ScheduledTaskId.make("check-ci") });
+      yield* thread.turn("/compact");
       yield* Ref.set(enabled, false);
       yield* thread.turn("Continue the task.");
       const sampleRequests = controller

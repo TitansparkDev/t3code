@@ -33385,6 +33385,8 @@ apps/mobile/src/lib/modelOptions.test.ts
 apps/mobile/src/lib/modelOptions.ts
 apps/mobile/src/lib/native-glass-capability.ts
 apps/mobile/src/lib/nativeComposerTheme.ts
+apps/mobile/src/lib/nativeMarkdownStream.test.ts
+apps/mobile/src/lib/nativeMarkdownStream.ts
 apps/mobile/src/lib/nativeTheme.test.ts
 apps/mobile/src/lib/nativeTheme.ts
 apps/mobile/src/lib/openExternalUrl.test.ts
@@ -34708,6 +34710,7 @@ apps/server/src/persistence/Migrations/169_LiveWindowReadIndexes.ts
 apps/server/src/persistence/Migrations/170_TaskFolderBaseBranch.ts
 apps/server/src/persistence/Migrations/171_DeletedThreadWorktreeIndex.ts
 apps/server/src/persistence/Migrations/172_PullRequestWatchCandidateIndex.ts
+apps/server/src/persistence/Migrations/173_RemoteResultIndex.ts
 apps/server/src/persistence/Migrations/OrchestrationV2/ApplicationEventSequenceIndexes.ts
 apps/server/src/persistence/Migrations/OrchestrationV2/ApplicationEventSource.ts
 apps/server/src/persistence/Migrations/OrchestrationV2/EffectCancellation.ts
@@ -36368,7 +36371,6 @@ apps/web/src/components/chat/markdownIslands.ts
 apps/web/src/components/chat/markdownRenderer.test.tsx
 apps/web/src/components/chat/markdownRenderer.ts
 apps/web/src/components/chat/markdownStreamBlocks.test.ts
-apps/web/src/components/chat/markdownStreamBlocks.ts
 apps/web/src/components/chat/markdownTextDirection.ts
 apps/web/src/components/chat/mcpAppDocumentLink.ts
 apps/web/src/components/chat/modelPickerKeys.ts
@@ -40127,7 +40129,9 @@ packages/shared/src/markdownNativeAutolinks.ts
 packages/shared/src/markdownOrderedListNumbers.ts
 packages/shared/src/markdownPipeline.test.ts
 packages/shared/src/markdownPipeline.ts
+packages/shared/src/markdownRawHtmlAnchors.ts
 packages/shared/src/markdownScriptPunctuationAutolinks.ts
+packages/shared/src/markdownStreamBlocks.ts
 packages/shared/src/markdownTaskEdits.ts
 packages/shared/src/markdownTaskList.test.ts
 packages/shared/src/markdownTaskList.ts
