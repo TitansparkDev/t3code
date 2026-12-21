@@ -507,9 +507,8 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       resumeCache.snapshot = (yield* isEnvironmentRegistered) ? committed : undefined;
     }
   });
-  const persistence = yield* Queue.sliding<
-    CachePersistenceItem<OrchestrationV2ThreadDetailSnapshot>
-  >(1);
+  const persistence =
+    yield* Queue.sliding<CachePersistenceItem<OrchestrationV2ThreadDetailSnapshot>>(1);
   const persistenceLock = yield* Semaphore.make(1);
   let queuedSnapshot: OrchestrationV2ThreadDetailSnapshot | undefined =
     Option.getOrUndefined(cached);
@@ -2226,10 +2225,11 @@ const make = Effect.gen(function* () {
           ),
         );
     }),
-    clearRetained: (environmentId) =>
+    clearRetained: Effect.fn("EnvironmentThreads.clearRetained")((environmentId) =>
       Effect.sync(() =>
         environmentId === null ? retention.clear() : retention.clearEnvironment(environmentId),
       ),
+    ),
   });
 });
 

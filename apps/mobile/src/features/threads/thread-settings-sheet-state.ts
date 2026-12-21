@@ -10,23 +10,31 @@ export function isCatalogModelVisible(model: ModelOption): boolean {
   return !model.isRetired || model.isUnavailable === true;
 }
 
+export function searchModelOptions(
+  options: ReadonlyArray<ModelOption>,
+  query: string,
+  favoriteKeys: ReadonlySet<string>,
+) {
+  return rankModelPickerSearch(options, query, (option) => ({
+    driverKind: option.providerDriver,
+    providerDisplayName: option.providerLabel,
+    name: option.label,
+    slug: option.selection.model,
+    shortName: option.shortName ?? "",
+    subProvider: option.subtitle,
+    isFavorite: favoriteKeys.has(option.key),
+  }));
+}
+
 export function searchCatalogModels(
   groups: ReadonlyArray<ProviderGroup>,
   query: string,
   favoriteKeys: ReadonlySet<string>,
 ) {
-  return rankModelPickerSearch(
+  return searchModelOptions(
     groups.flatMap((group) => group.models),
     query,
-    (option) => ({
-      driverKind: option.providerDriver,
-      providerDisplayName: option.providerLabel,
-      name: option.label,
-      slug: option.selection.model,
-      shortName: option.shortName ?? "",
-      subProvider: option.subtitle,
-      isFavorite: favoriteKeys.has(option.key),
-    }),
+    favoriteKeys,
   ).filter(isCatalogModelVisible);
 }
 

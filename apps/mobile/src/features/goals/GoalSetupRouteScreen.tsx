@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-untranslated-copy -- fork-only Goals screens are English only
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import {
   defaultGoalSetup,
@@ -29,12 +30,13 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import { buildModelOptions, type ModelOption } from "../../lib/modelOptions";
-import { modelMatchesCatalogQuery } from "../threads/thread-settings-sheet-state";
+import { searchModelOptions } from "../threads/thread-settings-sheet-state";
 import { useServerConfigs } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 const DRAFT_SAVE_DELAY_MS = 1_500;
+const NO_FAVORITES: ReadonlySet<string> = new Set();
 
 type GoalSetupParams = {
   readonly environmentId: string;
@@ -251,11 +253,7 @@ function AgentCard(props: {
       option.selection.instanceId === props.agent.instanceId &&
       option.selection.model === props.agent.model,
   );
-  const matches = picking
-    ? props.options.filter((option) =>
-        modelMatchesCatalogQuery({ model: option, providerLabel: option.providerLabel, query }),
-      )
-    : [];
+  const matches = picking ? searchModelOptions(props.options, query, NO_FAVORITES) : [];
   const efforts = current?.capabilities
     ? getProviderOptionDescriptors({
         caps: current.capabilities,

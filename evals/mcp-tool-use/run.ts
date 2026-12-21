@@ -3606,6 +3606,11 @@ const runNativeSample = Effect.fn("evaluateMcpToolUse.runNativeSample")(function
     linked: [...sample.linked],
     ...(sample.devices ? { launchers: [...sample.devices.launchers] } : {}),
     usage: spent.usage,
+    // The native transport reports tool calls, not requests, so count them as older rows are.
+    modelCalls: modelRequests({
+      calls,
+      stopReason: turn.status === "completed" ? "end_turn" : turn.status,
+    }),
     shellUsage: sample.shellUsage,
     transcript: [...turn.calls],
     unsupportedNativeTools: [...turn.unsupportedNativeTools, ...sample.unsupportedNativeTools],
@@ -4046,7 +4051,7 @@ const main = Effect.gen(function* () {
     ),
   );
   const inFlight = yield* Semaphore.make(flags.concurrency);
-  // @effect-diagnostics-next-line effectFnOpportunity:off
+  // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- a plain function that returns one of several effects
   const runOne = (testCase: McpToolUseCase) => {
     const { id, kind, pattern } = testCase;
     const identity = {

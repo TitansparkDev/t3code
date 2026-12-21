@@ -44,6 +44,7 @@ import { SERVICE_LAUNCHER_PROTOCOL } from "./cloud/serviceProtocol.ts";
 import * as ServerConfig from "./config.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
+import * as GoalStore from "./goals/GoalStore.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -53,6 +54,7 @@ import * as EffectOutbox from "./orchestration-v2/EffectOutbox.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./orchestration-v2/ProviderAdapterRegistry.ts";
+import * as RuntimeResourceDiagnostics from "./observability/RuntimeResourceDiagnostics.ts";
 import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
 import * as RuntimePolicy from "./orchestration-v2/RuntimePolicy.ts";
 import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
@@ -266,6 +268,7 @@ const layerStartupDependencies = (options: {
     WorktreeSetupTracker.layer,
     ProjectStore.layer,
   ).pipe(
+    Layer.provide(RuntimeResourceDiagnostics.layerTest),
     Layer.provideMerge(
       Layer.mergeAll(
         ProjectionStore.layer,
@@ -385,6 +388,7 @@ const layerStartupDependencies = (options: {
       }),
     ),
     AgentAwarenessRelay.layer.pipe(
+      Layer.provide(GoalStore.layer),
       Layer.provide(EnvironmentKeys.layer),
       Layer.provide(layerProjectService),
       Layer.provide(layerServerEnvironment),

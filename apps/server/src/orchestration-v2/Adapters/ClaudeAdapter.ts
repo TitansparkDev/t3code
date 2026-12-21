@@ -7667,32 +7667,37 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           // arrives after generation, so it leaves the cache expiry unknown.
           if (requestStarted && context.streamUsage !== null) context.streamUsage.requestedAt = now;
           const maxTokens = claudeContextWindow(context.input.modelSelection, context.modelCatalog);
-          const tokenUsage =
+          const updatedAt = DateTime.formatIso(now);
+          const measured =
             typeof usage === "number"
-              ? claudeCompactedTokenUsage(
-                  usage,
-                  maxTokens,
-                  context.autoCompactWindow,
-                  DateTime.formatIso(now),
-                )
+              ? null
               : claudeProviderTurnTokenUsage(
                   usage,
                   maxTokens,
-                  DateTime.formatIso(now),
+                  updatedAt,
                   context.autoCompactWindow,
                   context.streamUsage?.requestedAt,
                 );
-          if ("inputTokens" in tokenUsage && typeof tokenUsage.inputTokens === "number") {
-            if (tokenUsage.inputTokens <= 0) return;
+          const tokenUsage =
+            typeof usage === "number" || measured === null
+              ? claudeCompactedTokenUsage(
+                  typeof usage === "number" ? usage : 0,
+                  maxTokens,
+                  context.autoCompactWindow,
+                  updatedAt,
+                )
+              : measured;
+          if (measured !== null) {
+            if (measured.inputTokens <= 0) return;
             context.compactionTokens = undefined;
             // The adopted summary and its replayed tail can already exceed the trigger.
             // Count growth against the remaining space, starting at Claude's first measurement.
             const adoptedCompaction = adoptedCompactions.get(context.nativeThreadId);
             if (adoptedCompaction !== undefined) {
-              adoptedCompaction.inputTokens ??= tokenUsage.inputTokens;
+              adoptedCompaction.inputTokens ??= measured.inputTokens;
               if (
                 shouldPrepareBackgroundCompaction(
-                  tokenUsage,
+                  measured,
                   autoCompactThresholds.get(context.nativeThreadId),
                   adoptedCompaction.inputTokens,
                 )

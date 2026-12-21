@@ -279,6 +279,8 @@ export const lintIgnorePatterns = [
   ".repos",
   ".repos/**",
   "infra/task-cache/vendor/**",
+  // Reference copies of old fork code; they import modules that no longer exist.
+  "omni/salvage/**",
   "dist",
   "dist-electron",
   "node_modules",

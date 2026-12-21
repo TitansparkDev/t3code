@@ -65,7 +65,6 @@ import {
 } from "@t3tools/client-runtime/state/contextWindow";
 import { makeQueuedMessageMetadata } from "../../lib/commandMetadata";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
-import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import type {
   EnvironmentId,
   RuntimeRequestId,

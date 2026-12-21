@@ -44,6 +44,7 @@ import {
 import * as PendingSettleScripts from "../orchestration-v2/PendingSettleScripts.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStoreV2 from "../orchestration-v2/ProjectionStore.ts";
+import * as RuntimeResourceDiagnostics from "../observability/RuntimeResourceDiagnostics.ts";
 import * as PullRequestSyncReactor from "../orchestration-v2/PullRequestSyncReactor.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
@@ -171,8 +172,7 @@ const layerRoot = Layer.mergeAll(
   ProviderRegistry.layerEmpty,
   layerEmptyProviderInstanceRegistry,
   ProviderInstallationGate.layer,
-  // Goal and escalation tools read the service only inside handlers, which registration never runs.
-  Layer.mock(GoalService.GoalService)({}),
+  GoalService.layerTest,
   ThreadViewers.layer,
   MilestoneHub.layer,
   WorktreeSetupTracker.layer,
@@ -311,6 +311,7 @@ const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provide(PullRequestSyncReactor.layer),
   Layer.provide(layerPeersAndHandoff),
+  Layer.provide(RuntimeResourceDiagnostics.layerTest),
 );
 
 const utf8Bytes = (text: string) => Buffer.byteLength(text, "utf8");

@@ -1,9 +1,10 @@
-import { useEffect, useMemo } from "react";
+// oxlint-disable t3code/no-untranslated-copy -- fork-only chip, English only like the Goals pages
+import { useEffect } from "react";
 
 import { agentFootprints, estimateAgentCapacity } from "../../lib/agentCapacity";
 import { cn } from "../../lib/utils";
 import { useResourceTelemetry } from "../../lib/resourceTelemetryState";
-import { useThreadShells } from "../../state/entities";
+import { useQuietThreadShells } from "../../state/entities";
 import { isElectron } from "../../env";
 import { useEnvironments, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
@@ -42,7 +43,7 @@ export function HostCapacityChip() {
   const telemetry = useResourceTelemetry(environmentId);
   const refreshHost = host.refresh;
   const refreshTelemetry = telemetry.refresh;
-  const workingAgents = useThreadShells().filter(
+  const workingAgents = useQuietThreadShells().filter(
     (thread) =>
       thread.environmentId === environmentId &&
       (thread.source.activeRunId !== null ||
@@ -51,6 +52,7 @@ export function HostCapacityChip() {
   ).length;
 
   // A start or finish changes memory soon after; the second read catches the process settling.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- rereads the host's memory when an agent starts or stops
   useEffect(() => {
     if (environmentId === null || document.visibilityState !== "visible") return;
     refreshHost();
@@ -60,8 +62,10 @@ export function HostCapacityChip() {
       refreshTelemetry();
     }, 6_000);
     return () => clearTimeout(settle);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- workingAgents is the trigger, not an input
   }, [environmentId, workingAgents, refreshHost, refreshTelemetry]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the host's memory while the window is visible
   useEffect(() => {
     if (environmentId === null) return;
     const id = setInterval(() => {
@@ -72,13 +76,9 @@ export function HostCapacityChip() {
     return () => clearInterval(id);
   }, [environmentId, refreshHost, refreshTelemetry]);
 
-  const capacity = useMemo(
-    () =>
-      host.data
-        ? estimateAgentCapacity(host.data, agentFootprints(telemetry.data?.processes ?? []))
-        : null,
-    [host.data, telemetry.data],
-  );
+  const capacity = host.data
+    ? estimateAgentCapacity(host.data, agentFootprints(telemetry.data?.processes ?? []))
+    : null;
   if (!capacity) return null;
 
   return (

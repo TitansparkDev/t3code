@@ -7763,7 +7763,10 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           (e) => e.providerTurn.status === "running",
         );
         const stopping = yield* h.runtime
-          .interruptTurn({ providerThread: h.providerThread, providerTurnId: active.providerTurn.id })
+          .interruptTurn({
+            providerThread: h.providerThread,
+            providerTurnId: active.providerTurn.id,
+          })
           .pipe(Effect.forkChild);
         yield* Deferred.await(interruptStarted);
         yield* TestClock.adjust("10 seconds");

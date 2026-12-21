@@ -132,7 +132,7 @@ export class EnvironmentCacheStore extends Context.Service<
      */
     readonly saveThreadIfNewer: (
       environmentId: EnvironmentId,
-      snapshot: OrchestrationV2ThreadDetailSnapshot,
+      snapshot: CachedThreadSnapshot,
       wanted: () => boolean,
     ) => Effect.Effect<boolean, ConnectionPersistenceError>;
     readonly removeThread: (

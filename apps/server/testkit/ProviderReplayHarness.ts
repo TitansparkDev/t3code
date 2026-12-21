@@ -1,5 +1,5 @@
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
-import * as RuntimeResourceDiagnostics from "../../observability/RuntimeResourceDiagnostics.ts";
+import * as RuntimeResourceDiagnostics from "../src/observability/RuntimeResourceDiagnostics.ts";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";

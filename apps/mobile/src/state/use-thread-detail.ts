@@ -109,6 +109,19 @@ export function useSelectedQuietThreadStructure(): EnvironmentThreadStructure | 
   return useQuietThreadStructure(selectedThreadDetailRef);
 }
 
+const hasThreadContent = (structure: EnvironmentThreadStructure | null) => structure !== null;
+
+/** Whether anything of the selected thread is loaded; changes only when that flips. */
+export function useSelectedThreadHasContent(): boolean {
+  const { selectedThreadDetailRef } = useThreadSelection();
+  return useAtomValue(
+    selectedThreadDetailRef === null
+      ? EMPTY_THREAD_STRUCTURE_ATOM
+      : environmentThreadDetails.quietThreadAtom(selectedThreadDetailRef),
+    hasThreadContent,
+  );
+}
+
 export function useSelectedThreadProjection(): EnvironmentThread | null {
   const { selectedThreadDetailRef } = useThreadSelection();
   return useThreadProjection({

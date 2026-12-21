@@ -4,7 +4,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, describe, expect, it } from "@effect/vitest";
+import { assert, describe, expect, it, vi } from "@effect/vitest";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
@@ -25,6 +25,7 @@ import {
 
 const GiB = 1024 ** 3;
 // The agent budget is the lower of the host and its cgroup; keep the real host above every case.
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the host memory reader has no injectable service
 vi.mock("../../../../packages/agent-queue-core/src/hostCapacity.ts", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("../../../../packages/agent-queue-core/src/hostCapacity.ts")

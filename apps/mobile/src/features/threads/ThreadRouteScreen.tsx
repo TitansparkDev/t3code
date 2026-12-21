@@ -90,6 +90,7 @@ import {
   useSelectedThreadDetailError,
   useSelectedThreadDetailHistory,
   useSelectedThreadDetailStatus,
+  useSelectedThreadHasContent,
 } from "../../state/use-thread-detail";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { GitActionProgressOverlay } from "./GitActionProgressOverlay";
@@ -522,6 +523,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
       ? null
       : scopedThreadKey(selectedThread.environmentId, selectedThread.id);
   const detailStatus = useSelectedThreadDetailStatus();
+  const detailHasContent = useSelectedThreadHasContent();
   const detailError = useSelectedThreadDetailError();
   const [errorBeforeConnected, setErrorBeforeConnected] = useState(() =>
     routeConnectionState === "connected" ? Option.none<ThreadSyncError>() : detailError,
@@ -653,7 +655,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     shellHasError: routeEnvironmentShellState.hasError,
     detailStatus,
     detailHasError,
-    detailHasContent: Option.isSome(selectedThreadDetailState.data),
+    detailHasContent,
   });
 
   // Once an attempt has failed, later attempts show on the wait screen instead of the loading screen.
@@ -1664,7 +1666,7 @@ function ThreadRouteContent(
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
         contentPresentation={contentPresentation}
-        threadSyncStatus={selectedThreadDetailState.status}
+        threadSyncStatus={props.detailStatus}
         syncing={syncingMessages}
         screenTone={connectionTone(
           routeConnectionState,
