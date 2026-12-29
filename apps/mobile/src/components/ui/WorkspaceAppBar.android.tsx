@@ -17,6 +17,7 @@ import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { AndroidHeaderIconButton } from "./AndroidScreenHeader.android";
 import { AppText } from "./AppText";
 import { NativeAppBar } from "./NativeAppBar.android";
+import { ForkUsageStrip } from "../../fork/ForkUsageStrip";
 import { useControlTheme } from "./useControlTheme";
 import { useToolbarLayout } from "./useToolbarLayout";
 
@@ -247,6 +248,7 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
           ) : null}
         </View>
       )}
+      <ForkUsageStrip />
     </View>
   );
 }

@@ -6,6 +6,7 @@ import { View } from "react-native";
 
 import type { AppSymbolName } from "./AppSymbol";
 import { NativeAppBar } from "./NativeAppBar.android";
+import { ForkUsageStrip } from "../../fork/ForkUsageStrip";
 import { IconButton } from "./IconButton";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { splitAndroidHeaderActions } from "./headerMenu.android";
@@ -191,6 +192,7 @@ export function AndroidScreenHeader(props: {
           ) : undefined
         }
       />
+      {props.embedded || inFormSheet ? null : <ForkUsageStrip />}
     </View>
   );
 }
