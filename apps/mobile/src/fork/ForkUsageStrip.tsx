@@ -161,10 +161,10 @@ function Strip({ navigation }: { readonly navigation: NavigationProp<ParamListBa
   const staleAt = stale ? now : null;
   const refreshStale = useEffectEvent(() => {
     if (AppState.currentState !== "active") return;
-    for (const [environmentId, { connection }] of presentations) {
-      if (connection.phase !== "connected") continue;
+    presentations.forEach(({ connection }, environmentId) => {
+      if (connection.phase !== "connected") return;
       void refreshEnvironmentLimits(registry, environmentId, { automatic: true });
-    }
+    });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the server to read limits again while old ones are on screen; the helper allows one every five minutes
   useEffect(() => {
