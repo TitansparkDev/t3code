@@ -44,14 +44,14 @@ export const ForkUsageLimits = memo(function ForkUsageLimits() {
   const staleAt = stale ? now : null;
   const refreshStale = useEffectEvent(() => {
     if (document.visibilityState !== "visible") return;
-    for (const [environmentId, { connection, serverConfig }] of presentations) {
-      if (connection.phase !== "connected" || serverConfig === null) continue;
+    presentations.forEach(({ connection, serverConfig }, environmentId) => {
+      if (connection.phase !== "connected" || serverConfig === null) return;
       void refreshUsageLimits(
         environmentId,
         () => refreshProviders({ environmentId, input: { limitsOnly: true, fresh: false } }),
         true,
       );
-    }
+    });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the server to read limits again while old ones are on screen; refreshUsageLimits allows one every five minutes
   useEffect(() => {
