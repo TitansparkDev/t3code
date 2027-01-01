@@ -36,5 +36,5 @@ export function usageStripExpandedCellWidth(width: number, accountCount: number)
 }
 
 export function usageStripHeight(fontScale: number): number {
-  return fontScale >= 1.15 ? Math.ceil(72 * fontScale + 8) : 48;
+  return fontScale >= 1.15 ? Math.ceil(72 * fontScale + 8) : 50;
 }

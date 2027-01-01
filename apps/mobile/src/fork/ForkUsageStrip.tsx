@@ -124,7 +124,7 @@ function Cell(props: {
           </AppText>
         )}
       </View>
-      <View className="mt-0.5 w-full" style={{ height: large ? 52 * fontScale : 26 }}>
+      <View className="mt-0.5 w-full" style={{ height: large ? 52 * fontScale : 32 }}>
         {cell.rows.map((row) => (
           <Row key={row.slot} row={row} large={large} dense={props.dense} />
         ))}
