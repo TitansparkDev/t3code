@@ -1,5 +1,5 @@
 /* oxlint-disable t3code/no-untranslated-copy -- fork-only strip, English only */
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { resolveUsageAccess } from "@t3tools/client-runtime/state/usage-access";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
@@ -12,11 +12,12 @@ import {
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
-import { use, useMemo, useState } from "react";
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { use, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { AppState, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { ProviderIcon } from "../components/ProviderIcon";
 import { AppText } from "../components/ui/AppText";
+import { refreshEnvironmentLimits } from "../features/usage/usageLimitsRefresh";
 import { useNowMinuteMs } from "../lib/clock";
 import { environmentPresentations } from "../state/presentation";
 import { environmentSession } from "../state/session";
@@ -43,7 +44,7 @@ const UNKNOWN = "--";
 const HIDDEN_ROUTES =
   /^(Settings|Onboarding|ConnectOnboarding|Pairing|Authentication|McpApp|FullscreenMedia|ThreadSettings)/;
 
-/** The environments whose limits this device may read, as on the Usage screen. Sends no request. */
+/** The environments whose limits this device may read, as on the Usage screen. */
 const presentationsAtom = Atom.make((get): UsageStripPresentations => {
   const readable = new Map<EnvironmentId, UsageStripEntry>();
   for (const [environmentId, presentation] of get(
@@ -152,6 +153,23 @@ function Strip({ navigation }: { readonly navigation: NavigationProp<ParamListBa
   const model = useMemo(() => buildUsageStripModel(presentations, now), [presentations, now]);
   const summary = model.cells.find((cell) => cell.kind === "antigravity");
   const count = model.cells.length;
+  const registry = use(RegistryContext);
+  const stale = model.cells.some((cell) =>
+    cell.staleReasons.some((reason) => reason !== "disconnected"),
+  );
+  // Moves every minute while the limits are old, so a failed refresh is tried again.
+  const staleAt = stale ? now : null;
+  const refreshStale = useEffectEvent(() => {
+    if (AppState.currentState !== "active") return;
+    for (const [environmentId, { connection }] of presentations) {
+      if (connection.phase !== "connected") continue;
+      void refreshEnvironmentLimits(registry, environmentId, { automatic: true });
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the server to read limits again while old ones are on screen; the helper allows one every five minutes
+  useEffect(() => {
+    if (staleAt !== null) refreshStale();
+  }, [staleAt]);
   if (count === 0) return null;
 
   const width = measuredWidth || windowWidth;
