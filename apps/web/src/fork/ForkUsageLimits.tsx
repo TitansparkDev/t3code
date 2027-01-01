@@ -40,6 +40,8 @@ export const ForkUsageLimits = memo(function ForkUsageLimits() {
   const accounts = collectLimitAccounts(presentations);
   const pools = collectLimitPools(accounts, now);
   const stale = accounts.some((account) => limitsMayBeStale(account.limits, now));
+  // Moves every minute while the limits are old, so a failed refresh is tried again.
+  const staleAt = stale ? now : null;
   const refreshStale = useEffectEvent(() => {
     if (document.visibilityState !== "visible") return;
     for (const [environmentId, { connection, serverConfig }] of presentations) {
@@ -53,8 +55,8 @@ export const ForkUsageLimits = memo(function ForkUsageLimits() {
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the server to read limits again while old ones are on screen; refreshUsageLimits allows one every five minutes
   useEffect(() => {
-    if (stale) refreshStale();
-  }, [stale, now]);
+    if (staleAt !== null) refreshStale();
+  }, [staleAt]);
   if (pools.length === 0) return null;
 
   return (
