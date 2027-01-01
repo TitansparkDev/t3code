@@ -6,8 +6,9 @@ import {
   displayLimitWindows,
   type LimitPool,
 } from "@t3tools/shared/usageLimits";
+import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { useNavigate } from "@tanstack/react-router";
-import { memo } from "react";
+import { memo, useEffect, useEffectEvent } from "react";
 
 import { ProviderInstanceIcon } from "../components/chat/ProviderInstanceIcon";
 import { providerClients } from "../components/settings/providerDriverMeta";
@@ -16,6 +17,8 @@ import { barColor } from "../components/usage/UsageLimits";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { cn } from "../lib/utils";
 import { environmentPresentations } from "../state/presentation";
+import { serverEnvironment } from "../state/server";
+import { useAtomCommand } from "../state/use-atom-command";
 import { limitsMayBeStale } from "./limitsMayBeStale";
 
 // People pace work against session and weekly windows; spend and model extras stay on the Usage page.
@@ -30,11 +33,29 @@ export const ForkUsageLimits = memo(function ForkUsageLimits() {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebarMobile();
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
   const now = Date.parse(`${useNowMinute()}:00.000Z`);
   const accounts = collectLimitAccounts(presentations);
   const pools = collectLimitPools(accounts, now);
-  if (pools.length === 0) return null;
   const stale = accounts.some((account) => limitsMayBeStale(account.limits, now));
+  const refreshStale = useEffectEvent(() => {
+    if (document.visibilityState !== "visible") return;
+    for (const [environmentId, { connection, serverConfig }] of presentations) {
+      if (connection.phase !== "connected" || serverConfig === null) continue;
+      void refreshUsageLimits(
+        environmentId,
+        () => refreshProviders({ environmentId, input: { limitsOnly: true, fresh: false } }),
+        true,
+      );
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the server to read limits again while old ones are on screen; refreshUsageLimits allows one every five minutes
+  useEffect(() => {
+    if (stale) refreshStale();
+  }, [stale, now]);
+  if (pools.length === 0) return null;
 
   return (
     <button
